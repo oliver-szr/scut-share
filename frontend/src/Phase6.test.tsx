@@ -139,7 +139,7 @@ it('挂牌价格参考显示真实响应范围和限定说明，同校区不足�
   fetchMock.mockImplementation(async url => String(url).includes('same_campus=true') ? json({ items: samples.slice(0, 2), sample_count: 2, min_price_cents: null, max_price_cents: null }) : json({ items: samples, sample_count: 3, min_price_cents: 1000, max_price_cents: 3000 }))
   render(<MemoryRouter><PriceReference itemId={1} /></MemoryRouter>)
   expect(await screen.findByText('所列 3 件挂牌价范围：¥10.00～¥30.00')).toBeInTheDocument()
-  expect(screen.getByText('仅供参考，展示的是当前挂牌价，不代表实际成交价或公允价格。')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '仅供参考，展示的是当前挂牌价，不代表实际成交价或公允价格。' })).toBeInTheDocument()
   expect(within(screen.getByLabelText('挂牌价格参考')).getByRole('link', { name: '教材甲' })).toHaveAttribute('href', '/items/2')
   fireEvent.click(screen.getByRole('checkbox', { name: '仅看同校区' }))
   expect(await screen.findByText('参考数据不足')).toBeInTheDocument()

@@ -5,6 +5,9 @@ import { GIFT_STATUS, giftsApi } from '../api/gifts'
 import type { GiftAction, GiftList } from '../api/gifts'
 import { imageUrl } from '../api/items'
 import { SiteHeader } from '../components/SiteHeader'
+import { InfoHint } from '../components/InfoHint'
+import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs'
+import { BusinessProgress } from '../components/BusinessProgress'
 
 export function MyGiftsPage() {
   const [role, setRole] = useState<'owner' | 'recipient'>('recipient')
@@ -35,8 +38,8 @@ export function MyGiftsPage() {
     finally { submitting.current = false; setBusy(false) }
   }
   return <div className="min-h-screen"><SiteHeader /><main className="page-width items-page">
-    <div className="items-heading"><div><p className="eyebrow">MY GIFTS</p><h1>我的转赠</h1><p>免费领取，线下交接，双方确认后完成；请通过备注和双方已有联系方式协商。</p></div><Link className="primary-link" to="/items?mode=gift">浏览免费转赠 →</Link></div>
-    <div className="mode-toggle trade-tabs">{(['recipient', 'owner'] as const).map(value => <button key={value} aria-pressed={role === value} className={role === value ? 'active' : ''} disabled={busy} onClick={() => { setRole(value); setPage(1); setFeedback(null) }}>{value === 'recipient' ? '我申请领取的' : '我赠出的'}</button>)}</div>
+    <div className="items-heading"><div><p className="eyebrow">MY GIFTS</p><h1>我的转赠</h1><InfoHint text="免费领取，线下交接，双方确认后完成；请通过备注和双方已有联系方式协商。" /></div><Link className="primary-link" to="/items?mode=gift">浏览免费转赠 →</Link></div>
+    <Tabs value={role} onValueChange={value => { setRole(value as 'owner' | 'recipient'); setPage(1); setFeedback(null) }}><TabsList aria-label="转赠视图"><TabsTrigger value="recipient" disabled={busy}>我申请领取的</TabsTrigger><TabsTrigger value="owner" disabled={busy}>我赠出的</TabsTrigger></TabsList></Tabs>
     <button className="text-button" disabled={busy || loading} onClick={() => setRevision(value => value + 1)}>刷新转赠</button>
     {error && <p className="form-error" role="alert">{error}</p>}{feedback && <p className="form-success" role="status">{feedback}</p>}{loading && <p role="status">正在加载转赠…</p>}
     <div className="trade-list">{data?.gifts.map(gift => {
@@ -44,7 +47,7 @@ export function MyGiftsPage() {
       const mineConfirmed = role === 'owner' ? gift.owner_confirmed_at : gift.recipient_confirmed_at
       return <article className="trade-card-row" key={gift.id} aria-label={`转赠 ${gift.id}`}>
         <Link className="trade-image" to={`/items/${gift.item_id}`}>{gift.item.images[0] ? <img src={imageUrl(gift.item.images[0].url)} alt={gift.item.title} /> : <span>♡</span>}</Link>
-        <div className="trade-copy"><p>{GIFT_STATUS[gift.status]}</p><h2><Link to={`/items/${gift.item_id}`}>{gift.item.title}</Link></h2><p>{role === 'owner' ? `领取人：${gift.recipient.nickname}` : `物主：${gift.owner.nickname}`}</p><p>免费转赠 · 无价格、租金或押金</p>{gift.note && <p className="trade-note">备注：{gift.note}</p>}
+        <div className="trade-copy"><p>{GIFT_STATUS[gift.status]}</p><h2><Link to={`/items/${gift.item_id}`}>{gift.item.title}</Link></h2><p>{role === 'owner' ? `领取人：${gift.recipient.nickname}` : `物主：${gift.owner.nickname}`}</p><BusinessProgress type="gift" stage={gift.status === 'completed' ? 3 : gift.status === 'approved' ? confirmed ? 2 : 1 : 0} status={gift.status} />{gift.note && <p className="trade-note">备注：{gift.note}</p>}
           {gift.status === 'approved' && <p>交付：{gift.owner_confirmed_at ? '已确认' : '未确认'} · 领取：{gift.recipient_confirmed_at ? '已确认' : '未确认'}</p>}
           {gift.completed_at && <p>完成时间：{new Date(gift.completed_at).toLocaleString('zh-CN')}</p>}
           <div className="owner-actions trade-actions">

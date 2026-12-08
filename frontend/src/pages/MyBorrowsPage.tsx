@@ -5,6 +5,9 @@ import { imageUrl } from '../api/items'
 import { BORROW_STATUS_LABELS, borrowsApi } from '../api/borrows'
 import type { BorrowAction, BorrowList, BorrowRole } from '../api/borrows'
 import { SiteHeader } from '../components/SiteHeader'
+import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs'
+import { BusinessProgress } from '../components/BusinessProgress'
+import { InfoHint } from '../components/InfoHint'
 import { ContactButton } from '../components/ContactButton'
 import { ReportButton } from '../components/ReportButton'
 
@@ -42,8 +45,8 @@ export function MyBorrowsPage() {
     finally { submitting.current = false; setBusy(null) }
   }
   return <div className="min-h-screen"><SiteHeader /><main className="page-width items-page">
-    <div className="items-heading"><div><p className="eyebrow">MY BORROWS</p><h1>我的借还</h1><p>免费借用，线下交接；借出与归还均需双方确认。</p></div><Link className="primary-link" to="/items?mode=borrow">浏览免费借还 →</Link></div>
-    <div className="mode-toggle trade-tabs" aria-label="借还视图">{(['borrower', 'owner'] as const).map(value => <button key={value} type="button" className={role === value ? 'active' : ''} aria-pressed={role === value} disabled={busy !== null} onClick={() => { setRole(value); setPage(1); setMessage(null) }}>{value === 'borrower' ? '我借入的' : '我借出的'}</button>)}</div>
+    <div className="items-heading"><div><p className="eyebrow">MY BORROWS</p><h1>我的借还</h1><InfoHint text="免费借用，线下交接；借出与归还均需双方确认。" /></div><Link className="primary-link" to="/items?mode=borrow">浏览免费借还 →</Link></div>
+    <Tabs value={role} onValueChange={value => { setRole(value as BorrowRole); setPage(1); setMessage(null) }}><TabsList aria-label="借还视图"><TabsTrigger value="borrower" disabled={busy !== null}>我借入的</TabsTrigger><TabsTrigger value="owner" disabled={busy !== null}>我借出的</TabsTrigger></TabsList></Tabs>
     <button className="text-button" disabled={busy !== null || loading} onClick={() => setRevision(value => value + 1)}>刷新借还</button>
     {message && <p className="form-success" role="status">{message}</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
@@ -58,11 +61,11 @@ export function MyBorrowsPage() {
         <div className="trade-copy"><div className="item-card-meta"><span>{BORROW_STATUS_LABELS[borrow.status]}</span><span>免费借还 #{borrow.id}</span>{overdue && <span className="overdue-badge">已逾期</span>}</div>
           <h2><Link to={`/items/${borrow.item_id}`}>{borrow.item.title}</Link></h2>
           <p>{role === 'borrower' ? `物主：${borrow.owner.nickname}` : `借用人：${borrow.borrower.nickname}`}</p>
-          <p>预计开始：{new Date(borrow.requested_start_at).toLocaleString('zh-CN')}</p>
+          <BusinessProgress type="borrow" stage={borrow.status === 'completed' ? 4 : borrow.status === 'return_pending' ? 3 : borrow.status === 'borrowed' ? 2 : borrow.status === 'approved' ? 1 : 0} status={borrow.status} /><p>预计开始：{new Date(borrow.requested_start_at).toLocaleString('zh-CN')}</p>
           <p>预计归还：{new Date(borrow.expected_return_at).toLocaleString('zh-CN')}</p>
           {borrow.note && <p className="trade-note">备注：{borrow.note}</p>}
-          {borrow.status === 'approved' && <><p className="field-hint">借出确认 · 物主：{borrow.owner_handover_confirmed_at ? '已确认' : '未确认'} · 借用人：{borrow.borrower_handover_confirmed_at ? '已确认' : '未确认'}</p><p className="field-hint">{handoverStarted ? '已有一方确认交接，不能单方面取消；请等待对方确认。' : '可联系对方协商交接时间和地点，交接后各自确认。'}</p></>}
-          {(borrow.status === 'borrowed' || borrow.status === 'return_pending') && <p className="field-hint">归还确认 · 物主：{borrow.owner_return_confirmed_at ? '已确认' : '未确认'} · 借用人：{borrow.borrower_return_confirmed_at ? '已确认' : '未确认'}。双方确认后才恢复可借；如有分歧请双方联系解决，可提交举报请求人工处理。</p>}
+          {borrow.status === 'approved' && <><p className="field-hint">借出确认 · 物主：{borrow.owner_handover_confirmed_at ? '已确认' : '未确认'} · 借用人：{borrow.borrower_handover_confirmed_at ? '已确认' : '未确认'}</p><InfoHint text={handoverStarted ? '已有一方确认交接，请等待对方确认。' : '双方协商交接时间与地点，交接后分别确认。'} /></>}
+          {(borrow.status === 'borrowed' || borrow.status === 'return_pending') && <p className="field-hint">归还确认 · 物主：{borrow.owner_return_confirmed_at ? '已确认' : '未确认'} · 借用人：{borrow.borrower_return_confirmed_at ? '已确认' : '未确认'}。</p>}
           {borrow.borrowed_at && <p className="field-hint">实际借出确认：{new Date(borrow.borrowed_at).toLocaleString('zh-CN')}</p>}
           {borrow.completed_at && <p className="field-hint">归还完成：{new Date(borrow.completed_at).toLocaleString('zh-CN')}</p>}
           <div className="owner-actions trade-actions">

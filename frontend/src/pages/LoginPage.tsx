@@ -4,6 +4,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { AuthLayout } from '../components/AuthLayout'
+import { Input } from '../components/ui/input'
+import { Button } from '../components/ui/button'
 
 export function LoginPage() {
   const { login, state } = useAuth()
@@ -32,14 +34,14 @@ export function LoginPage() {
 
   const registered = typeof location.state === 'object' && location.state !== null && location.state.registered === true
   return (
-    <AuthLayout title="欢迎回来" subtitle="登录账号，延续身边的分享与互助。">
+    <AuthLayout title="登录" subtitle="使用学号和密码登录。">
       {registered && <p className="form-success" role="status">注册成功，请使用学号和密码登录。</p>}
       {state.message && <p className="form-error" role="alert">{state.message}</p>}
       <form className="auth-form" onSubmit={submit} noValidate>
-        <div className="form-field"><label htmlFor="login-student-no">学号</label><input id="login-student-no" autoComplete="username" required value={studentNo} onChange={event => setStudentNo(event.target.value)} placeholder="你的登录账号" /></div>
-        <div className="form-field"><label htmlFor="login-password">密码</label><input id="login-password" type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="请输入密码" /></div>
+        <div className="form-field"><label htmlFor="login-student-no">学号</label><Input id="login-student-no" autoComplete="username" required value={studentNo} onChange={event => setStudentNo(event.target.value)} placeholder="学号" /></div>
+        <div className="form-field"><label htmlFor="login-password">密码</label><Input id="login-password" type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="密码" /></div>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="form-submit" disabled={busy} type="submit">{busy ? '正在登录…' : '登录'}</button>
+        <Button className="form-submit" disabled={busy} type="submit">{busy ? '正在登录…' : '登录'}</Button>
       </form>
       <p className="auth-switch">还没有账号？<Link to="/register">前往注册</Link></p>
     </AuthLayout>
