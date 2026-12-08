@@ -1,28 +1,44 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { motion } from 'motion/react'
+import { BottomNavigation, BottomNavigationHighlight, BottomNavigationHighlightItem, BottomNavigationItem, BottomNavigationLabel } from '@animate-ui/react/primitives/bottom-navigation'
+import { Highlight, HighlightItem } from '@animate-ui/react/primitives/effects/highlight'
+import { ChevronDown, Compass, Flag, LogOut, MessageCircle, Plus, Repeat2, Search, ShieldCheck, UserRound, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
+import { Button } from './ui/button'
+import { Avatar, AvatarFallback } from './ui/avatar'
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from './ui/input-group'
+import { NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList } from './ui/navigation-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu'
 
 export function SiteHeader({ home = false }: { home?: boolean }) {
-  const { state, refresh } = useAuth()
-  return (
-    <header className="site-header">
-      <div className="page-width header-inner">
-        <Link to="/" className="brand" aria-label="华园易享首页">
-          <span className="brand-symbol" aria-hidden="true">享</span>
-          <span><strong>华园易享</strong><small>SCUT SHARE</small></span>
-        </Link>
-        <nav className="header-nav" aria-label="主导航">
-          {home && <Link className="home-explore-link" to="/items">探索物品</Link>}
-          {home && <a className="home-explore-link" href="#idea">我们的理念</a>}
-          {state.status === 'loading' && <span role="status">恢复登录中…</span>}
-          {state.status === 'unavailable' && <button className="text-button" onClick={() => void refresh()}>登录状态重试</button>}
-          {state.status === 'anonymous' && <><Link to="/login">登录</Link><Link to="/register" className="nav-account">注册</Link></>}
-          {state.status === 'authenticated' && <Link to="/profile" className="account-link" aria-label="个人中心">
-            <span className="account-name">{state.user.nickname}</span><span>个人中心</span>
-          </Link>}
-          {state.status === 'authenticated' && <Link className="home-explore-link" to="/my-items">我的发布</Link>}
-          {state.status === 'authenticated' && <span className="header-secondary-links"><Link to="/my-trades">我的交易</Link><Link to="/my-borrows">我的借还</Link><Link to="/messages">我的消息</Link><Link to="/my-gifts">我的转赠</Link></span>}
-        </nav>
+  const { state, logout, refresh } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [mobile, setMobile] = useState(() => window.innerWidth <= 680)
+  const [searchTerm, setSearchTerm] = useState(() => new URLSearchParams(location.search).get('q') ?? '')
+  useEffect(() => { const update = () => setMobile(window.innerWidth <= 680); window.addEventListener('resize', update); return () => window.removeEventListener('resize', update) }, [])
+  useEffect(() => setSearchTerm(new URLSearchParams(location.search).get('q') ?? ''), [location.search])
+  const search = (event: FormEvent) => { event.preventDefault(); const next = new URLSearchParams(home ? location.search : ''); if (searchTerm.trim()) next.set('q', searchTerm.trim()); else next.delete('q'); next.delete('page'); navigate(`/${next.size ? `?${next}` : ''}`) }
+  const clearSearch = () => { setSearchTerm(''); const next = new URLSearchParams(location.search); next.delete('q'); next.delete('page'); navigate(`${home ? location.pathname : '/'}${next.size ? `?${next}` : ''}`) }
+  const active = location.pathname.startsWith('/messages') ? 'messages' : location.pathname.startsWith('/my-') ? 'flow' : location.pathname === '/items/new' ? 'publish' : ['/profile', '/login', '/register'].includes(location.pathname) ? 'account' : 'discover'
+  const navigation = [
+    { id: 'discover', to: '/', label: '发现', Icon: Compass },
+    { id: 'flow', to: '/my-flow', label: '我的流通', Icon: Repeat2 },
+    { id: 'messages', to: '/messages', label: '消息', Icon: MessageCircle },
+  ]
+  const account = state.status === 'authenticated' ? state.user : null
+  return <>
+    <header className="site-header"><div className="page-width header-inner">
+      <Button nativeButton={false} render={<Link to="/" aria-label="华园易享首页" />} variant="ghost" className="brand-button"><span className="brand-symbol-new"><Repeat2 size={20} /></span><span className="brand-name">华园易享</span></Button>
+      {home && <form className="header-search-form" role="search" onSubmit={search}><InputGroup className="header-input-group"><InputGroupInput aria-label="搜索物品" placeholder="搜索校园好物" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} /><InputGroupAddon align="inline-start"><Search size={18} /></InputGroupAddon>{searchTerm && <InputGroupAddon align="inline-end"><motion.span whileTap={{ scale: .9 }}><InputGroupButton size="icon-sm" aria-label="清除搜索" onClick={clearSearch}><X size={16} /></InputGroupButton></motion.span></InputGroupAddon>}</InputGroup></form>}
+      <Highlight controlledItems value={active} className="header-nav-highlight"><NavigationMenu className="header-main-menu"><NavigationMenuList>{navigation.map(({ id, to, label, Icon }) => <NavigationMenuItem key={id}><HighlightItem value={id}><NavigationMenuLink render={<Link to={to} />} className="header-nav-link" data-current={active === id}><Icon size={18} />{label}</NavigationMenuLink></HighlightItem></NavigationMenuItem>)}</NavigationMenuList></NavigationMenu></Highlight>
+      <div className="header-actions"><motion.div whileTap={{ scale: .97 }} transition={{ type: 'spring', stiffness: 420, damping: 24 }}><Button nativeButton={false} render={<Link to="/items/new" />} className="header-publish"><Plus size={18} />发布物品</Button></motion.div>
+        {account ? <DropdownMenu><DropdownMenuTrigger className="account-trigger"><Avatar><AvatarFallback>{account.nickname.slice(0, 1)}</AvatarFallback></Avatar><span className="account-name">{account.nickname}</span><ChevronDown size={15} className="account-chevron" /></DropdownMenuTrigger><DropdownMenuContent align="end" className="account-menu"><div className="account-menu-heading"><Avatar><AvatarFallback>{account.nickname.slice(0, 1)}</AvatarFallback></Avatar><div><strong>{account.nickname}</strong><small>{account.campus}</small></div></div><DropdownMenuSeparator /><DropdownMenuItem onClick={() => navigate('/profile')}>个人资料</DropdownMenuItem><DropdownMenuItem onClick={() => navigate('/my-reports')}><Flag size={16} />举报与申诉</DropdownMenuItem>{account.is_admin && <DropdownMenuItem onClick={() => navigate('/admin/reports')}><ShieldCheck size={16} />举报管理</DropdownMenuItem>}<DropdownMenuSeparator /><DropdownMenuItem onClick={() => void logout().then(() => navigate('/login'))}><LogOut size={16} />退出登录</DropdownMenuItem></DropdownMenuContent></DropdownMenu> : state.status === 'unavailable' ? <Button variant="ghost" onClick={() => void refresh()}>重试登录状态</Button> : <Button nativeButton={false} render={<Link to="/login" />} variant="ghost" className="header-login">登录</Button>}
       </div>
-    </header>
-  )
+    </div></header>
+    {mobile && <BottomNavigation value={active} className="mobile-bottom-nav"><BottomNavigationHighlight className="mobile-bottom-highlight">{[
+      { value: 'discover', to: '/', label: '发现', Icon: Compass }, { value: 'flow', to: '/my-flow', label: '流通', Icon: Repeat2 }, { value: 'publish', to: '/items/new', label: '发布', Icon: Plus }, { value: 'messages', to: '/messages', label: '消息', Icon: MessageCircle }, { value: 'account', to: account ? '/profile' : '/login', label: '我的', Icon: UserRound },
+    ].map(({ value, to, label, Icon }) => <BottomNavigationHighlightItem key={value} value={value}><BottomNavigationItem value={value} asChild><Link to={to}><Icon size={20} /><BottomNavigationLabel>{label}</BottomNavigationLabel></Link></BottomNavigationItem></BottomNavigationHighlightItem>)}</BottomNavigationHighlight></BottomNavigation>}
+  </>
 }

@@ -23,7 +23,8 @@ function fillRegistration() {
   fireEvent.change(screen.getByLabelText('昵称'), { target: { value: ' 易享同学 ' } })
   fireEvent.change(screen.getByLabelText('学号'), { target: { value: ' TEST_2026_001 ' } })
   fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'Test-only-password-123' } })
-  fireEvent.change(screen.getByLabelText('所属校区'), { target: { value: '五山校区' } })
+  fireEvent.click(screen.getByRole('combobox', { name: '所属校区' }))
+  fireEvent.click(screen.getByRole('option', { name: '五山校区' }))
 }
 
 function fillLogin() {
@@ -52,11 +53,12 @@ afterEach(() => {
 describe('Phase 1 用户系统', () => {
   it('注册页面只包含四项输入并说明学号不是官方认证', async () => {
     renderPath('/register')
-    expect(screen.getByRole('heading', { name: '加入华园易享' })).toBeInTheDocument()
-    expect(document.querySelectorAll('form input, form select')).toHaveLength(4)
-    expect(screen.getByText('学号由用户自行填写，不代表已完成官方校园身份认证。')).toBeInTheDocument()
-    expect(screen.getAllByRole('option')).toHaveLength(4)
-    await screen.findByRole('link', { name: '登录' })
+    expect(screen.getByRole('heading', { name: '注册' })).toBeInTheDocument()
+    expect(document.querySelectorAll('form input')).toHaveLength(4)
+    expect(screen.getByRole('combobox', { name: '所属校区' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /学号由用户自行填写/ })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: '所属校区' })).toBeInTheDocument()
+    await screen.findAllByRole('link', { name: '登录' })
   })
 
   it('无效注册不会提交，并给出中文字段提示', async () => {
@@ -66,7 +68,7 @@ describe('Phase 1 用户系统', () => {
     expect(screen.getByText('密码需为 8～128 个字符。')).toBeInTheDocument()
     expect(screen.getByText('请选择所属校区。')).toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/auth/register'))).toHaveLength(0)
-    await screen.findByRole('link', { name: '登录' })
+    await screen.findAllByRole('link', { name: '登录' })
   })
 
   it('注册成功后跳转登录，提交修剪后的账号与昵称', async () => {
@@ -74,7 +76,7 @@ describe('Phase 1 用户系统', () => {
     fillRegistration()
     fireEvent.click(screen.getByRole('button', { name: '注册账号' }))
     expect(await screen.findByText('注册成功，请使用学号和密码登录。')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '欢迎回来' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '登录' })).toBeInTheDocument()
     const registration = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/auth/register'))
     expect(JSON.parse(String(registration?.[1]?.body))).toMatchObject({ nickname: '易享同学', student_no: 'TEST_2026_001' })
     expect(registration?.[1]?.credentials).toBe('include')
@@ -87,7 +89,7 @@ describe('Phase 1 用户系统', () => {
     fillRegistration()
     fireEvent.click(screen.getByRole('button', { name: '注册账号' }))
     expect(await screen.findByText('该学号已注册，请登录或使用其他账号。')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '加入华园易享' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '注册' })).toBeInTheDocument()
   })
 
   it('登录成功跳转首页并显示昵称，不存储认证令牌', async () => {
@@ -95,10 +97,10 @@ describe('Phase 1 用户系统', () => {
     renderPath('/login')
     fillLogin()
     fireEvent.click(screen.getByRole('button', { name: '登录' }))
-    await screen.findByRole('heading', { level: 1, name: /校园互助/ })
-    expect(screen.getByText('易享同学')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('校园互助')
-    expect(screen.getByRole('link', { name: '个人中心' })).toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1, name: '发现身边的物品' })
+    expect(screen.getAllByText('易享同学')[0]).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('发现身边的物品')
+    expect(screen.getByRole('button', { name: /易享同学/ })).toBeInTheDocument()
     expect(storageSpy).not.toHaveBeenCalled()
   })
 
@@ -108,7 +110,7 @@ describe('Phase 1 用户系统', () => {
     fillLogin()
     fireEvent.click(screen.getByRole('button', { name: '登录' }))
     expect(await screen.findByText('学号或密码错误。')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '欢迎回来' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '登录' })).toBeInTheDocument()
   })
 
   it('网络错误不会被描述为密码错误', async () => {
@@ -122,7 +124,7 @@ describe('Phase 1 用户系统', () => {
 
   it('未登录访问个人中心跳转登录，且没有循环请求', async () => {
     renderPath('/profile')
-    expect(await screen.findByRole('heading', { name: '欢迎回来' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '登录' })).toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/auth/me'))).toHaveLength(1)
   })
 
@@ -130,8 +132,8 @@ describe('Phase 1 用户系统', () => {
     restoredUser = currentUser
     renderPath('/profile')
     expect(await screen.findByText('********0346')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '个人中心' })).toBeInTheDocument()
-    expect(screen.getByText('五山校区')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '个人资料' })).toBeInTheDocument()
+    expect(screen.getAllByText('五山校区').length).toBeGreaterThan(0)
     expect(screen.queryByText('TEST_2026_001')).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/auth/me'))).toHaveLength(1)
   })
@@ -139,7 +141,8 @@ describe('Phase 1 用户系统', () => {
   it('切换首页和个人中心不重复恢复身份', async () => {
     restoredUser = currentUser
     renderPath('/')
-    fireEvent.click(await screen.findByRole('link', { name: '个人中心' }))
+    fireEvent.click(await screen.findByRole('button', { name: /易享同学/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '个人资料' }))
     expect(await screen.findByText('********0346')).toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/auth/me'))).toHaveLength(1)
   })
@@ -148,17 +151,17 @@ describe('Phase 1 用户系统', () => {
     restoredUser = currentUser
     renderPath('/profile')
     fireEvent.click(await screen.findByRole('button', { name: '退出登录' }))
-    expect(await screen.findByRole('heading', { name: '欢迎回来' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '登录' })).toBeInTheDocument()
     expect(screen.queryByText('********0346')).not.toBeInTheDocument()
     expect(screen.queryByText('易享同学')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '注册' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '前往注册' })).toBeInTheDocument()
   })
 
   it('恢复身份网络失败时保留重试入口，恢复后进入个人中心', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('Offline'))
     renderPath('/profile')
     expect(await screen.findByRole('button', { name: '重新连接' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: '欢迎回来' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '登录' })).not.toBeInTheDocument()
     restoredUser = currentUser
     fireEvent.click(screen.getByRole('button', { name: '重新连接' }))
     expect(await screen.findByText('********0346')).toBeInTheDocument()
@@ -181,7 +184,7 @@ describe('Phase 1 用户系统', () => {
     await screen.findByText('********0346')
     restoredUser = null
     await act(async () => { await apiClient.get('/auth/me').catch(() => undefined) })
-    expect(await screen.findByRole('heading', { name: '欢迎回来' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '登录' })).toBeInTheDocument()
     expect(screen.getByText('登录已过期，请重新登录。')).toBeInTheDocument()
   })
 
@@ -209,10 +212,10 @@ describe('Phase 1 用户系统', () => {
     renderPath('/login')
     fillLogin()
     fireEvent.click(screen.getByRole('button', { name: '登录' }))
-    await screen.findByRole('heading', { level: 1, name: /校园互助/ })
-    expect(screen.getByText('易享同学')).toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1, name: '发现身边的物品' })
+    expect(screen.getAllByText('易享同学')[0]).toBeInTheDocument()
     await act(async () => resolveMe(json({ detail: '未登录' }, 401)))
-    expect(screen.getByRole('link', { name: '个人中心' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /易享同学/ })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '注册' })).not.toBeInTheDocument()
   })
 })

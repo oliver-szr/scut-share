@@ -59,9 +59,9 @@ afterEach(() => {
 describe('Phase 2 物品广场', () => {
   it('正常渲染物品列表、校区、价格和标签', async () => {
     renderWithAuth(<ItemsPage />)
-    expect(await screen.findByRole('heading', { name: '物品广场' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '发现身边的物品' })).toBeInTheDocument()
     expect(await screen.findByText('测试相机')).toBeInTheDocument()
-    expect(screen.getAllByText('五山校区').length).toBeGreaterThan(1)
+    expect(screen.getAllByText('五山校区').length).toBeGreaterThan(0)
     expect(screen.getByText('¥12.00')).toBeInTheDocument()
     expect(screen.getByText('摄影')).toBeInTheDocument()
   })
@@ -69,16 +69,16 @@ describe('Phase 2 物品广场', () => {
   it('空列表显示空状态', async () => {
     fetchMock.mockImplementation(async url => new URL(String(url)).pathname.endsWith('/auth/me') ? json(currentUser) : json(listResponse([])))
     renderWithAuth(<ItemsPage />)
-    expect(await screen.findByRole('heading', { name: '还没有找到物品' })).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: /发布物品/ })).toHaveLength(2)
+    expect(await screen.findByRole('heading', { name: '没有找到物品' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /发布物品/ })).toBeInTheDocument()
   })
 
   it('关键词和分类筛选会更新真实查询参数', async () => {
     renderWithAuth(<ItemsPage />)
     await screen.findByText('测试相机')
-    fireEvent.change(screen.getByRole('textbox', { name: '关键词' }), { target: { value: '相机' } })
+    fireEvent.change(screen.getByRole('textbox', { name: '搜索物品' }), { target: { value: '相机' } })
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('q=%E7%9B%B8%E6%9C%BA'))).toBe(true))
-    fireEvent.change(screen.getByRole('combobox', { name: '分类' }), { target: { value: '教材资料' } })
+    fireEvent.click(screen.getByRole('button', { name: '教材资料' }))
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('category=%E6%95%99%E6%9D%90%E8%B5%84%E6%96%99'))).toBe(true))
   })
 
@@ -155,7 +155,7 @@ describe('Phase 2 详情和我的发布', () => {
     expect(screen.getByAltText('测试相机')).toHaveAttribute('src', 'http://127.0.0.1:8000/api/items/images/camera.png')
     expect(screen.getByText('可用于课程拍摄')).toBeInTheDocument()
     expect(screen.getByText('摄影')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('link', { name: '个人中心' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: /浏览同学/ })).toBeInTheDocument())
     expect(screen.queryByRole('button', { name: '编辑' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '下架' })).not.toBeInTheDocument()
   })
@@ -176,7 +176,7 @@ describe('Phase 2 详情和我的发布', () => {
     fireEvent.click(screen.getByRole('button', { name: '编辑已下架物品' }))
     fireEvent.change(screen.getByLabelText('物品名称'), { target: { value: '下架后更新' } })
     fireEvent.submit(screen.getByRole('button', { name: '保存修改' }).closest('form')!)
-    expect(await screen.findByText('下架后更新')).toBeInTheDocument()
+    expect((await screen.findAllByText('下架后更新')).length).toBeGreaterThan(0)
     expect(update).toHaveBeenCalledWith(item.id, expect.objectContaining({ title: '下架后更新' }))
     expect(fetchMock.mock.calls.some(([url]) => new URL(String(url)).pathname === '/api/items/1')).toBe(false)
   })
