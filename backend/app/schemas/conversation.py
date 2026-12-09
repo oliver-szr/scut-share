@@ -38,6 +38,11 @@ class ConversationItemResponse(BaseModel):
     id: int
     title: str
     images: list[ItemImageResponse]
+    category: str
+    mode: Literal["sale", "borrow", "gift"]
+    price_cents: int | None
+    status: Literal["published", "withdrawn"]
+    availability: Literal["available", "reserved", "sold", "gifted", "borrowed", "return_pending", "unavailable"]
 
 
 class ConversationResponse(BaseModel):
@@ -45,6 +50,7 @@ class ConversationResponse(BaseModel):
     context_type: Literal["sale_item", "borrow_request"]
     item_id: int
     borrow_request_id: int | None
+    related_record_exists: bool
     other_user: PublicOwner
     item: ConversationItemResponse
     last_message: MessageResponse | None

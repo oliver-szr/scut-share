@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AuthProvider } from './auth/AuthContext'
@@ -98,8 +98,8 @@ it('发布免费转赠清空价格和借用说明，详情可提交领取申请'
     if (path.endsWith('/gift-requests')) return json(gift, 201)
     return json(item, options?.method === 'POST' ? 201 : 200)
   })
-  const form = render(<ItemForm onSuccess={success} />)
-  fireEvent.click(screen.getByRole('button', { name: '免费转赠' }))
+  const form = render(<MemoryRouter><ItemForm onSuccess={success} /></MemoryRouter>)
+  fireEvent.click(screen.getByRole('radio', { name: /免费转赠/ }))
   expect(screen.queryByLabelText('售价（元）')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('借用说明')).not.toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('物品名称'), { target: { value: '免费教材' } })
@@ -109,8 +109,9 @@ it('发布免费转赠清空价格和借用说明，详情可提交领取申请'
   const payload = JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
   expect(payload).toMatchObject({ mode: 'gift', price_cents: null, borrow_note: null })
   form.unmount(); renderPage('/items/1')
+  fireEvent.click(await screen.findByRole('button', { name: '申请领取' }))
   fireEvent.change(await screen.findByLabelText('领取备注（选填）'), { target: { value: '周末交接' } })
-  fireEvent.click(screen.getByRole('button', { name: '申请领取' }))
+  fireEvent.click(screen.getByRole('button', { name: '提交申请' }))
   expect(await screen.findByText(/领取申请已提交/)).toBeInTheDocument()
 })
 
@@ -123,14 +124,16 @@ it('转赠双方角色按钮正确，同意、单方等待、完成历史按真�
     return json(gifts(parsed.searchParams.get('role') === 'owner' ? [current] : []))
   })
   renderPage('/my-gifts')
-  fireEvent.click(await screen.findByRole('button', { name: '我赠出的' }))
+  fireEvent.click(await screen.findByRole('tab', { name: '我赠出的' }))
   fireEvent.click(await screen.findByRole('button', { name: '同意领取' }))
+  fireEvent.click(await screen.findByRole('button', { name: '确认同意' }))
   fireEvent.click(await screen.findByRole('button', { name: '确认已交付物品' }))
+  fireEvent.click(await screen.findByRole('button', { name: '确认交付' }))
   expect(await screen.findByText('你的交接确认已记录，等待对方确认。')).toBeInTheDocument()
   await waitFor(() => expect(screen.queryByRole('button', { name: '取消待交接' })).not.toBeInTheDocument())
   current = { ...current, recipient_confirmed_at: timestamp, completed_at: timestamp, status: 'completed' }
-  fireEvent.click(screen.getByRole('button', { name: '刷新转赠' }))
-  expect(await screen.findByText('转赠完成')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '刷新' }))
+  expect((await screen.findAllByText('转赠完成')).length).toBeGreaterThan(0)
   expect(screen.getByText(/完成时间/)).toBeInTheDocument()
 })
 
@@ -138,10 +141,11 @@ it('挂牌价格参考显示真实响应范围和限定说明，同校区不足�
   const samples = [{ id: 2, title: '教材甲', price_cents: 1000, campus: '五山校区' }, { id: 3, title: '教材乙', price_cents: 2000, campus: '五山校区' }, { id: 4, title: '教材丙', price_cents: 3000, campus: '大学城校区' }]
   fetchMock.mockImplementation(async url => String(url).includes('same_campus=true') ? json({ items: samples.slice(0, 2), sample_count: 2, min_price_cents: null, max_price_cents: null }) : json({ items: samples, sample_count: 3, min_price_cents: 1000, max_price_cents: 3000 }))
   render(<MemoryRouter><PriceReference itemId={1} /></MemoryRouter>)
-  expect(await screen.findByText('所列 3 件挂牌价范围：¥10.00～¥30.00')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: '仅供参考，展示的是当前挂牌价，不代表实际成交价或公允价格。' })).toBeInTheDocument()
-  expect(within(screen.getByLabelText('挂牌价格参考')).getByRole('link', { name: '教材甲' })).toHaveAttribute('href', '/items/2')
-  fireEvent.click(screen.getByRole('checkbox', { name: '仅看同校区' }))
+  expect(await screen.findByText('¥10 – ¥30')).toBeInTheDocument()
+  expect(screen.getByText('3 件相关在售物品')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '依据同类别、标题字词相关的其他在售物品统计。' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /教材甲/ })).toHaveAttribute('href', '/items/2')
+  fireEvent.click(screen.getByRole('switch', { name: '仅看同校区' }))
   expect(await screen.findByText('参考数据不足')).toBeInTheDocument()
-  expect(screen.queryByText(/挂牌价范围：/)).not.toBeInTheDocument()
+  expect(screen.queryByText('¥10 – ¥30')).not.toBeInTheDocument()
 })

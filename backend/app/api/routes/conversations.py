@@ -37,15 +37,32 @@ def _serialize(db, conversation: Conversation, user_id: int) -> ConversationResp
     other = conversation.participant_b if conversation.participant_a_id == user_id else conversation.participant_a
     last = db.scalar(select(Message).where(Message.conversation_id == conversation.id).order_by(Message.id.desc()).limit(1))
     preview = MessageResponse.model_validate(last) if last is not None else None
+    related_record_exists = conversation.context_type == "borrow_request" or db.scalar(
+        select(TradeIntent.id).where(
+            TradeIntent.item_id == conversation.item_id,
+            TradeIntent.seller_id == conversation.participant_a_id,
+            TradeIntent.buyer_id == conversation.participant_b_id,
+        ).limit(1)
+    ) is not None
     if preview is not None:
         preview.content = preview.content[:100]
     return ConversationResponse(
         id=conversation.id, context_type=conversation.context_type, item_id=conversation.item_id,
-        borrow_request_id=conversation.borrow_request_id, other_user={"id": other.id, "nickname": other.nickname},
-        item={"id": conversation.item.id, "title": conversation.item.title, "images": [
-            {"id": image.id, "url": f"/api/items/images/{image.file_name}", "content_type": image.content_type}
-            for image in conversation.item.images
-        ]},
+        borrow_request_id=conversation.borrow_request_id, related_record_exists=related_record_exists,
+        other_user={"id": other.id, "nickname": other.nickname},
+        item={
+            "id": conversation.item.id,
+            "title": conversation.item.title,
+            "category": conversation.item.category,
+            "mode": conversation.item.mode,
+            "price_cents": conversation.item.price_cents,
+            "status": conversation.item.status,
+            "availability": conversation.item.availability,
+            "images": [
+                {"id": image.id, "url": f"/api/items/images/{image.file_name}", "content_type": image.content_type}
+                for image in conversation.item.images
+            ],
+        },
         last_message=preview, last_message_at=last.created_at if last is not None else None,
         created_at=conversation.created_at, updated_at=conversation.updated_at,
     )

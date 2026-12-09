@@ -21,10 +21,10 @@ export function SiteHeader({ home = false }: { home?: boolean }) {
   useEffect(() => setSearchTerm(new URLSearchParams(location.search).get('q') ?? ''), [location.search])
   const search = (event: FormEvent) => { event.preventDefault(); const next = new URLSearchParams(home ? location.search : ''); if (searchTerm.trim()) next.set('q', searchTerm.trim()); else next.delete('q'); next.delete('page'); navigate(`/${next.size ? `?${next}` : ''}`) }
   const clearSearch = () => { setSearchTerm(''); const next = new URLSearchParams(location.search); next.delete('q'); next.delete('page'); navigate(`${home ? location.pathname : '/'}${next.size ? `?${next}` : ''}`) }
-  const active = location.pathname.startsWith('/messages') ? 'messages' : location.pathname.startsWith('/my-') ? 'flow' : location.pathname === '/items/new' ? 'publish' : ['/profile', '/login', '/register'].includes(location.pathname) ? 'account' : 'discover'
+  const active = location.pathname.startsWith('/messages') ? 'messages' : location.pathname === '/activity' || location.pathname.startsWith('/my-') ? 'flow' : location.pathname === '/items/new' ? 'publish' : ['/profile', '/login', '/register'].includes(location.pathname) ? 'account' : 'discover'
   const navigation = [
     { id: 'discover', to: '/', label: '发现', Icon: Compass },
-    { id: 'flow', to: '/my-flow', label: '我的流通', Icon: Repeat2 },
+    { id: 'flow', to: '/activity', label: '我的流通', Icon: Repeat2 },
     { id: 'messages', to: '/messages', label: '消息', Icon: MessageCircle },
   ]
   const account = state.status === 'authenticated' ? state.user : null
@@ -38,7 +38,7 @@ export function SiteHeader({ home = false }: { home?: boolean }) {
       </div>
     </div></header>
     {mobile && <BottomNavigation value={active} className="mobile-bottom-nav"><BottomNavigationHighlight className="mobile-bottom-highlight">{[
-      { value: 'discover', to: '/', label: '发现', Icon: Compass }, { value: 'flow', to: '/my-flow', label: '流通', Icon: Repeat2 }, { value: 'publish', to: '/items/new', label: '发布', Icon: Plus }, { value: 'messages', to: '/messages', label: '消息', Icon: MessageCircle }, { value: 'account', to: account ? '/profile' : '/login', label: '我的', Icon: UserRound },
+      { value: 'discover', to: '/', label: '发现', Icon: Compass }, { value: 'flow', to: '/activity', label: '流通', Icon: Repeat2 }, { value: 'publish', to: '/items/new', label: '发布', Icon: Plus }, { value: 'messages', to: '/messages', label: '消息', Icon: MessageCircle }, { value: 'account', to: account ? '/profile' : '/login', label: '我的', Icon: UserRound },
     ].map(({ value, to, label, Icon }) => <BottomNavigationHighlightItem key={value} value={value}><BottomNavigationItem value={value} asChild><Link to={to}><Icon size={20} /><BottomNavigationLabel>{label}</BottomNavigationLabel></Link></BottomNavigationItem></BottomNavigationHighlightItem>)}</BottomNavigationHighlight></BottomNavigation>}
   </>
 }

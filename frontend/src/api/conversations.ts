@@ -1,10 +1,21 @@
 import { apiClient } from './client'
-import type { ItemImage, ItemOwner } from './items'
+import type { Category, ItemImage, ItemMode, ItemOwner } from './items'
 
 export interface Message { id: number; conversation_id: number; sender_id: number; content: string; created_at: string }
 export interface Conversation {
   id: number; context_type: 'sale_item' | 'borrow_request'; item_id: number; borrow_request_id: number | null
-  other_user: ItemOwner; item: { id: number; title: string; images: ItemImage[] }
+  related_record_exists: boolean
+  other_user: ItemOwner
+  item: {
+    id: number
+    title: string
+    images: ItemImage[]
+    category?: Category
+    mode?: ItemMode
+    price_cents?: number | null
+    status?: 'published' | 'withdrawn'
+    availability?: 'available' | 'reserved' | 'sold' | 'gifted' | 'borrowed' | 'return_pending' | 'unavailable'
+  }
   last_message: Message | null; last_message_at: string | null; created_at: string; updated_at: string
 }
 export interface ConversationList { conversations: Conversation[]; total: number; page: number; page_size: number }
