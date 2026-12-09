@@ -1,6 +1,9 @@
 import { apiClient } from './client'
 
 export type ReportTarget = 'item' | 'trade' | 'borrow' | 'message'
+export const REPORT_TARGET: Record<ReportTarget, string> = {
+  item: '物品', trade: '交易记录', borrow: '借还记录', message: '聊天消息',
+}
 export type Resolution = 'handled' | 'dismissed'
 export interface Report {
   id: number; target_type: ReportTarget; target_id: number; reason: string; description: string

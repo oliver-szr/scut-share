@@ -73,7 +73,7 @@ it('会话列表展示商品和对方，切换会话只显示对应历史，手�
   expect(await screen.findByText('还没有消息，发送第一句话吧。')).toBeInTheDocument()
   expect(screen.queryByText('相机还在')).not.toBeInTheDocument()
   expect(conversationsApi.messages).toHaveBeenCalledWith(2, {}, expect.any(AbortSignal))
-  fireEvent.click(screen.getByRole('button', { name: '← 返回会话列表' }))
+  fireEvent.click(screen.getByRole('button', { name: '返回会话列表' }))
   expect(screen.getByText('选择一个会话')).toBeInTheDocument()
 })
 

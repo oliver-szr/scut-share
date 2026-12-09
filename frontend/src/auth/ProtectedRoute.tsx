@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
+import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert'
+import { Button } from '../components/ui/button'
 import { Spinner } from '../components/ui/spinner'
 import { useAuth } from './AuthContext'
 
@@ -29,9 +31,12 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   if (state.status === 'unavailable') {
     return (
       <main className="auth-session-loading">
-        <p role="alert">{state.message}</p>
-        <button className="text-button" type="button" onClick={() => void refresh()}>重新连接</button>
-        <Link to="/">返回首页</Link>
+        <Alert variant="destructive" className="auth-session-error">
+          <AlertTitle>无法恢复登录状态</AlertTitle>
+          <AlertDescription>{state.message}</AlertDescription>
+        </Alert>
+        <Button variant="outline" onClick={() => void refresh()}>重试</Button>
+        <Link to="/">返回集市</Link>
       </main>
     )
   }

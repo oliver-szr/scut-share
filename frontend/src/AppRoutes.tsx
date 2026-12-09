@@ -8,6 +8,11 @@ import { RegisterPage } from './pages/RegisterPage'
 import { TooltipProvider } from './components/ui/tooltip'
 import { AnimateUIProvider } from '@animate-ui/react/provider'
 import { LayoutGroup } from 'motion/react'
+import { FileQuestion } from 'lucide-react'
+import { SiteHeader } from './components/SiteHeader'
+import { buttonVariants } from './components/ui/button'
+import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from './components/ui/empty'
+import { Toaster } from './components/ui/sonner'
 import { Spinner } from './components/ui/spinner'
 
 const ProfilePage = lazy(() => import('./pages/ProfilePage').then(module => ({ default: module.ProfilePage })))
@@ -34,6 +39,25 @@ function RouteLoading() {
   )
 }
 
+function NotFound() {
+  return (
+    <div className="min-h-screen">
+      <SiteHeader />
+      <main className="page-width not-found-page">
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon"><FileQuestion /></EmptyMedia>
+            <EmptyTitle><h1>页面不存在</h1></EmptyTitle>
+          </EmptyHeader>
+          <EmptyContent>
+            <Link className={buttonVariants({ className: 'not-found-return' })} to="/">返回集市</Link>
+          </EmptyContent>
+        </Empty>
+      </main>
+    </div>
+  )
+}
+
 export default function AppRoutes() {
   const location = useLocation()
   return (
@@ -56,9 +80,10 @@ export default function AppRoutes() {
           <Route path="/my-gifts" element={<ProtectedRoute><ActivityRedirect tab="gifts" /></ProtectedRoute>} />
           <Route path="/my-flow" element={<ProtectedRoute><ActivityRedirect /></ProtectedRoute>} />
           <Route path="/activity" element={<ProtectedRoute><WorkbenchPage /></ProtectedRoute>} />
-          <Route path="*" element={<main className="auth-loading"><h1>页面不存在</h1><Link to="/">返回首页</Link></main>} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
+      <Toaster id="report-feedback" position="top-center" richColors />
     </LayoutGroup></TooltipProvider></AnimateUIProvider></AuthProvider>
   )
 }

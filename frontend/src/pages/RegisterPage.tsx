@@ -107,7 +107,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthLayout title="创建账号" subtitle="填写基础信息，使用学号登录。">
+    <AuthLayout title="创建账号">
       {error && (
         <Alert variant="destructive" className="auth-alert">
           <AlertTitle>注册失败</AlertTitle>
