@@ -323,7 +323,7 @@ export function MyTradesPage({ embedded = false, refreshToken = 0 }: ActivityVie
                             )}
                         </>
                       )}
-                      <ReportButton target="trade" id={trade.id} menu />
+                      <ReportButton target="trade" id={trade.id} subject={trade.item.title} menu />
                     </div>
 
                     <Collapsible open={isOpen} onOpenChange={open => setExpandedId(open ? trade.id : null)}>

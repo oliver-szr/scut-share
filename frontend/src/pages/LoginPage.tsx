@@ -69,7 +69,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title="登录华园易享" subtitle="使用学号和密码登录。">
+    <AuthLayout title="登录华园易享">
       {state.message && (
         <Alert variant="destructive" className="auth-alert">
           <AlertTitle>登录状态已失效</AlertTitle>

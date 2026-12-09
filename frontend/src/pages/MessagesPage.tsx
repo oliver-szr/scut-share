@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Highlight, HighlightItem } from '@animate-ui/react/primitives/effects/highlight'
 import { motion } from 'motion/react'
 import {
+  ArrowLeft,
   ChevronRight,
   MessageCircle,
   PackageOpen,
@@ -489,7 +490,7 @@ export function MessagesPage() {
                     className="mobile-conversation-back"
                     onClick={() => setParams({})}
                   >
-                    ← 返回会话列表
+                    <ArrowLeft size={16} />返回会话列表
                   </Button>
 
                   {loading && (
@@ -608,7 +609,7 @@ export function MessagesPage() {
                                       <header>
                                         <span>{own ? '我' : active.other_user.nickname}</span>
                                         <time dateTime={message.created_at}>{formatTime(message.created_at)}</time>
-                                        {!own && <ReportButton target="message" id={message.id} menu />}
+                                        {!own && <ReportButton target="message" id={message.id} subject={message.content} menu />}
                                       </header>
                                       <p>{message.content}</p>
                                     </motion.article>

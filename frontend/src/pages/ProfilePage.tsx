@@ -1,44 +1,102 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { ChevronRight, Flag, LayoutDashboard, LogOut, MapPin, MessageCircle, ShieldCheck } from 'lucide-react'
 import { errorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
-import { AuthLayout } from '../components/AuthLayout'
-import { InfoHint } from '../components/InfoHint'
+import { SiteHeader } from '../components/SiteHeader'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '../components/ui/alert-dialog'
 import { Avatar, AvatarFallback } from '../components/ui/avatar'
-import { MessageCircle, LayoutDashboard, Flag, ShieldCheck, LogOut } from 'lucide-react'
 import { Button } from '../components/ui/button'
+import { Card, CardContent, CardFooter, CardHeader } from '../components/ui/card'
+import { FieldError } from '../components/ui/field'
+import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from '../components/ui/item'
+import { Separator } from '../components/ui/separator'
+import { Spinner } from '../components/ui/spinner'
+
+const profileLinks = [
+  { path: '/activity', label: '我的流通', icon: LayoutDashboard },
+  { path: '/messages', label: '消息', icon: MessageCircle },
+  { path: '/my-reports', label: '举报与申诉', icon: Flag },
+]
 
 export function ProfilePage() {
   const { state, logout } = useAuth()
   const navigate = useNavigate()
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const submitting = useRef(false)
   if (state.status !== 'authenticated') return null
 
-  const signOut = async () => {
-    if (busy) return
+  const { user } = state
+  const links = user.is_admin
+    ? [...profileLinks, { path: '/admin/reports', label: '举报管理', icon: ShieldCheck }]
+    : profileLinks
+
+  async function signOut() {
+    if (submitting.current) return
+    submitting.current = true
     setBusy(true)
     setError(null)
     try {
       await logout()
       navigate('/login', { replace: true })
-    } catch (failure) { setError(errorMessage(failure)) }
-    finally { setBusy(false) }
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      submitting.current = false
+      setBusy(false)
+    }
   }
 
   return (
-    <AuthLayout title="个人资料" subtitle="账号信息">
-      <div className="profile-identity"><Avatar><AvatarFallback>{state.user.nickname.slice(0, 1)}</AvatarFallback></Avatar><div><strong>{state.user.nickname}</strong><span>{state.user.campus}</span></div></div>
-      <dl className="profile-details">
-        <div><dt>昵称</dt><dd>{state.user.nickname}</dd></div>
-        <div><dt>所属校区</dt><dd>{state.user.campus}</dd></div>
-        <div><dt>学号（已脱敏）</dt><dd>{state.user.student_no_masked}</dd></div>
-      </dl>
-      <InfoHint text="学号仅用于登录，公开资料不展示。" />
-      <div className="profile-nav"><Link to="/activity"><LayoutDashboard size={18} />我的流通</Link><Link to="/messages"><MessageCircle size={18} />消息</Link><Link to="/my-reports"><Flag size={18} />举报与申诉</Link>{state.user.is_admin && <Link to="/admin/reports"><ShieldCheck size={18} />举报管理</Link>}</div>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <Button variant="outline" className="signout-button" type="button" disabled={busy} onClick={() => void signOut()}><LogOut size={16} />{busy ? '正在退出…' : '退出登录'}</Button>
-      <InfoHint text="资料修改、头像上传和密码修改功能开发中。" />
-    </AuthLayout>
+    <div className="min-h-screen">
+      <SiteHeader />
+      <main className="page-width profile-v3">
+        <h1>个人中心</h1>
+        <Card className="profile-v3-card">
+          <CardHeader className="profile-v3-header">
+            <Avatar className="size-16"><AvatarFallback>{user.nickname.slice(0, 1)}</AvatarFallback></Avatar>
+            <div>
+              <h2>{user.nickname}</h2>
+              <p><MapPin size={16} aria-hidden="true" />{user.campus}</p>
+              <p>学号（已脱敏）<span>{user.student_no_masked}</span></p>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <p className="profile-v3-hint">资料修改暂未开放。</p>
+            <Separator />
+            <nav className="profile-v3-nav" aria-label="个人中心入口">
+              {links.map(({ path, label, icon: Icon }) => (
+                <Item key={path} render={<Link to={path} />} className="profile-v3-link">
+                  <ItemMedia><Icon size={18} aria-hidden="true" /></ItemMedia>
+                  <ItemContent><ItemTitle>{label}</ItemTitle></ItemContent>
+                  <ItemActions><ChevronRight size={17} aria-hidden="true" /></ItemActions>
+                </Item>
+              ))}
+            </nav>
+          </CardContent>
+          <CardFooter>
+            <Button variant="outline" onClick={() => { setError(null); setConfirmOpen(true) }}><LogOut size={16} />退出登录</Button>
+          </CardFooter>
+        </Card>
+      </main>
+      <AlertDialog open={confirmOpen} onOpenChange={open => { if (!submitting.current) setConfirmOpen(open) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认退出登录？</AlertDialogTitle>
+            <AlertDialogDescription>退出后需要重新登录才能访问个人页面。</AlertDialogDescription>
+          </AlertDialogHeader>
+          {error && <FieldError>{error}</FieldError>}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
+            <AlertDialogAction disabled={busy} onClick={() => void signOut()}>{busy && <Spinner />}确认退出</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
   )
 }

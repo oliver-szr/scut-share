@@ -1,19 +1,18 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { Repeat2 } from 'lucide-react'
 import { Button } from './ui/button'
 import { Toaster } from './ui/sonner'
 
 export function AuthLayout({
   title,
-  subtitle,
   children,
 }: {
   title: string
-  subtitle: string
   children: ReactNode
 }) {
+  const reduceMotion = useReducedMotion()
   return (
     <div className="auth-page">
       <header className="auth-topbar">
@@ -48,12 +47,11 @@ export function AuthLayout({
         <section className="auth-panel" aria-labelledby="auth-title">
           <motion.div
             className="auth-panel-inner"
-            initial={{ opacity: 0, y: 8 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: .22, ease: 'easeOut' }}
           >
             <h1 id="auth-title">{title}</h1>
-            <p className="auth-subtitle">{subtitle}</p>
             {children}
           </motion.div>
         </section>

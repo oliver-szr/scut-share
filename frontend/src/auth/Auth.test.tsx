@@ -173,7 +173,7 @@ describe('Phase 1 用户系统', () => {
     restoredUser = currentUser
     renderPath('/profile')
     expect(await screen.findByText('********0346')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '个人资料' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '个人中心' })).toBeInTheDocument()
     expect(screen.getAllByText('五山校区').length).toBeGreaterThan(0)
     expect(screen.queryByText('TEST_2026_001')).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/auth/me'))).toHaveLength(1)
@@ -192,6 +192,7 @@ describe('Phase 1 用户系统', () => {
     restoredUser = currentUser
     renderPath('/profile')
     fireEvent.click(await screen.findByRole('button', { name: '退出登录' }))
+    fireEvent.click(await screen.findByRole('button', { name: '确认退出' }))
     expect(await screen.findByRole('heading', { name: '登录华园易享' })).toBeInTheDocument()
     expect(screen.queryByText('********0346')).not.toBeInTheDocument()
     expect(screen.queryByText('易享同学')).not.toBeInTheDocument()
@@ -201,10 +202,10 @@ describe('Phase 1 用户系统', () => {
   it('恢复身份网络失败时保留重试入口，恢复后进入个人中心', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('Offline'))
     renderPath('/profile')
-    expect(await screen.findByRole('button', { name: '重新连接' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '重试' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '登录' })).not.toBeInTheDocument()
     restoredUser = currentUser
-    fireEvent.click(screen.getByRole('button', { name: '重新连接' }))
+    fireEvent.click(screen.getByRole('button', { name: '重试' }))
     expect(await screen.findByText('********0346')).toBeInTheDocument()
   })
 
@@ -215,6 +216,7 @@ describe('Phase 1 用户系统', () => {
       ? Promise.reject(new TypeError('Offline')) : baseMock(url, options))
     renderPath('/profile')
     fireEvent.click(await screen.findByRole('button', { name: '退出登录' }))
+    fireEvent.click(await screen.findByRole('button', { name: '确认退出' }))
     expect(await screen.findByText('暂时无法连接服务器，请检查网络或稍后重试。')).toBeInTheDocument()
     expect(screen.getByText('********0346')).toBeInTheDocument()
   })

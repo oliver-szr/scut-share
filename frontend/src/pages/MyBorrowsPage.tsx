@@ -312,7 +312,7 @@ export function MyBorrowsPage({ embedded = false, refreshToken = 0 }: ActivityVi
                           ? <span className="activity-waiting"><Clock3 size={15} />等待{role === 'owner' ? '借用人' : '物主'}确认归还</span>
                           : <Button size="sm" disabled={busy !== null} onClick={() => requestAction(borrow, 'confirm-return')}>{role === 'owner' ? '确认已收到归还物品' : '确认已归还物品'}</Button>
                       )}
-                      <ReportButton target="borrow" id={borrow.id} menu />
+                      <ReportButton target="borrow" id={borrow.id} subject={borrow.item.title} menu />
                     </div>
 
                     <Collapsible open={isOpen} onOpenChange={open => setExpandedId(open ? borrow.id : null)}>

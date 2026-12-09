@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AuthProvider } from './auth/AuthContext'
@@ -58,10 +58,29 @@ it('举报人查看结果并提交一次复核申诉', async () => {
   })
   renderPage('/my-reports?report=9')
   expect(await screen.findByText('处理说明：证据不足')).toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('复核申诉理由（仅可提交一次）'), { target: { value: '补充交接情况' } })
   fireEvent.click(screen.getByRole('button', { name: '提交复核申诉' }))
+  fireEvent.change(await screen.findByLabelText('申诉说明'), { target: { value: '补充交接情况' } })
+  fireEvent.click(screen.getByRole('button', { name: '提交申诉' }))
   expect(await screen.findByText('等待管理员复核')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '提交复核申诉' })).not.toBeInTheDocument()
+})
+
+it('详情请求失败时保留举报列表，并可在原抽屉内重试', async () => {
+  let attempts = 0
+  fetchMock.mockImplementation(async url => {
+    const path = new URL(String(url)).pathname
+    if (path.endsWith('/auth/me')) return json(user)
+    if (path.endsWith('/mine')) return json(reports([row]))
+    attempts += 1
+    return attempts === 1 ? json({ detail: '暂时无法加载详情。' }, 503) : json(row)
+  })
+  renderPage('/my-reports?report=9')
+  const dialog = await screen.findByRole('dialog')
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('暂时无法加载详情。')
+  expect(screen.getByText('信息虚假')).toBeInTheDocument()
+  fireEvent.click(within(dialog).getByRole('button', { name: '重试' }))
+  expect(await within(dialog).findByText('处理说明：证据不足')).toBeInTheDocument()
+  expect(attempts).toBe(2)
 })
 
 it('普通用户看不到管理员功能；管理员可记录处理及复核结果', async () => {
@@ -83,11 +102,13 @@ it('普通用户看不到管理员功能；管理员可记录处理及复核结�
   view.unmount(); admin = true
   renderPage('/admin/reports?report=9')
   fireEvent.change(await screen.findByLabelText('处理说明'), { target: { value: '已人工核查' } })
-  fireEvent.click(screen.getByRole('button', { name: '提交处理结果' }))
-  await screen.findByRole('button', { name: '提交复核结果' })
-  fireEvent.change(await screen.findByLabelText('处理说明'), { target: { value: '已复核并反馈' } })
-  fireEvent.click(await screen.findByRole('button', { name: '提交复核结果' }))
-  expect(await screen.findByText(/复核结果：已处理 · 已复核并反馈/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '提交处理结论' }))
+  fireEvent.click(await screen.findByRole('button', { name: '确认提交' }))
+  fireEvent.change(await screen.findByLabelText('复核说明'), { target: { value: '已复核并反馈' } })
+  fireEvent.click(await screen.findByRole('button', { name: '提交复核结论' }))
+  fireEvent.click(await screen.findByRole('button', { name: '确认提交' }))
+  expect(await screen.findByText('已处理 · 已复核并反馈')).toBeInTheDocument()
+  expect(screen.getByText('处理说明：已人工核查')).toBeInTheDocument()
 })
 
 it('发布免费转赠清空价格和借用说明，详情可提交领取申请', async () => {
