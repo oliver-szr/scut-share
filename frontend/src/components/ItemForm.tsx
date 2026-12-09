@@ -4,7 +4,6 @@ import {
   Check,
   Gift,
   ImagePlus,
-  PackageOpen,
   Repeat2,
   Tag,
   Trash2,
@@ -30,7 +29,6 @@ import { AspectRatio } from './ui/aspect-ratio'
 import { Button } from './ui/button'
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -321,7 +319,6 @@ export function ItemForm({
             <div className="item-editor-section-heading">
               <div>
                 <h2 id="editor-mode-title">流通方式</h2>
-                <p>选择物品如何交给下一位同学。</p>
               </div>
               {editLocked && <InfoHint text="该物品已有进行中的业务，流通方式暂不可修改。" />}
             </div>
@@ -358,7 +355,6 @@ export function ItemForm({
             <div className="item-editor-section-heading">
               <div>
                 <h2 id="editor-basic-title">基本信息</h2>
-                <p>名称、分类和描述会直接出现在物品卡片中。</p>
               </div>
             </div>
             <FieldGroup>
@@ -438,7 +434,7 @@ export function ItemForm({
 
               {input.mode === 'borrow' && (
                 <Field data-invalid={Boolean(fieldErrors.borrow_note)}>
-                  <FieldLabel htmlFor="item-borrow-note">借用说明</FieldLabel>
+                  <div className="item-editor-label-row"><FieldLabel htmlFor="item-borrow-note">借用说明</FieldLabel><InfoHint text="免费借用，无租金、押金或手续费。" /></div>
                   <Textarea
                     id="item-borrow-note"
                     value={input.borrow_note ?? ''}
@@ -447,7 +443,6 @@ export function ItemForm({
                     placeholder="说明可借用时间和注意事项"
                     aria-invalid={Boolean(fieldErrors.borrow_note)}
                   />
-                  <FieldDescription>免费借用，不收取租金、押金或手续费。</FieldDescription>
                   <FieldError>{fieldErrors.borrow_note}</FieldError>
                 </Field>
               )}
@@ -460,7 +455,6 @@ export function ItemForm({
             <div className="item-editor-section-heading">
               <div>
                 <h2 id="editor-images-title">物品图片</h2>
-                <p>首张图片会作为物品卡片封面。</p>
               </div>
               <InfoHint text="JPEG、PNG、WebP；最多 3 张，每张不超过 5 MB。" />
             </div>
@@ -535,7 +529,6 @@ export function ItemForm({
             <div className="item-editor-section-heading">
               <div>
                 <h2 id="editor-tags-title">兴趣标签</h2>
-                <p>选择与物品相关的标签，方便同学筛选。</p>
               </div>
             </div>
             <FieldSet>
@@ -571,18 +564,10 @@ export function ItemForm({
 
         <aside className="item-editor-preview" aria-label="实时预览">
           <div className="item-editor-preview-heading">
-            <div>
-              <h2>实时预览</h2>
-              <p>预览效果与物品卡片一致</p>
-            </div>
-            <span>预览</span>
+            <h2>实时预览</h2>
           </div>
           <div className="item-editor-preview-card" aria-hidden="true">
             <ProductCard1 item={previewItem} onPreview={() => undefined} />
-          </div>
-          <div className="item-editor-preview-note">
-            <PackageOpen size={16} />
-            <span>{imageCount ? `已选择 ${imageCount} 张图片` : '未上传图片时显示分类占位图'}</span>
           </div>
         </aside>
       </div>

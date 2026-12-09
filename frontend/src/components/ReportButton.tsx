@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Flag, MoreHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 import { errorMessage } from '../api/client'
+import { InfoHint } from './InfoHint'
 import { REPORT_TARGET, reportsApi } from '../api/reports'
 import type { ReportTarget } from '../api/reports'
 import {
@@ -83,7 +84,7 @@ export function ReportButton({ target, id, subject, menu = false }: {
           {subject && <ItemDescription>{subject}</ItemDescription>}
         </ItemContent>
       </Item>
-      {target === 'message' && <p className="text-sm text-muted-foreground">举报证据仅包含选中的这一条消息。</p>}
+      {target === 'message' && <InfoHint text="举报证据只包含选中的消息。" />}
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor={fieldId + '-reason'}>举报原因</FieldLabel>

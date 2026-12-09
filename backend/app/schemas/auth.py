@@ -18,6 +18,13 @@ class RegisterRequest(BaseModel):
     campus: Campus
     password: Annotated[SecretStr, Field(min_length=8, max_length=128)]
 
+    @field_validator("password")
+    @classmethod
+    def password_without_whitespace(cls, value: SecretStr) -> SecretStr:
+        if any(character.isspace() for character in value.get_secret_value()):
+            raise ValueError("密码不能包含空白字符。")
+        return value
+
 
 class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")

@@ -147,13 +147,12 @@ export function RegisterPage() {
                 required
                 value={input.student_no}
                 aria-invalid={Boolean(errors.student_no)}
-                aria-describedby={errors.student_no ? 'student-error' : 'student-help'}
+                aria-describedby={errors.student_no ? 'student-error' : undefined}
                 onChange={event => change('student_no', event.target.value)}
                 onBlur={() => validateField('student_no')}
                 placeholder="3 至 32 位字母、数字或 _ -"
               />
             </InputGroup>
-            <FieldDescription id="student-help">学号仅用于登录，不公开展示；注册不代表学校官方认证。</FieldDescription>
             <FieldError id="student-error">{errors.student_no}</FieldError>
           </Field>
 
@@ -205,7 +204,7 @@ export function RegisterPage() {
                 </InputGroupButton>
               </InputGroupAddon>
             </InputGroup>
-            <FieldDescription id="password-help">密码为 8 至 128 个字符，空格会保留。</FieldDescription>
+            <FieldDescription id="password-help">密码为 8 至 128 个字符。</FieldDescription>
             <FieldError id="password-error">{errors.password}</FieldError>
           </Field>
 

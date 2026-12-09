@@ -57,13 +57,13 @@ afterEach(() => {
 })
 
 describe('Phase 1 用户系统', () => {
-  it('注册页面只包含四项输入并说明学号不是官方认证', async () => {
+  it('注册页面显示必要的字段规则', async () => {
     renderPath('/register')
     expect(screen.getByRole('heading', { name: '创建账号' })).toBeInTheDocument()
     expect(document.querySelectorAll('form input')).toHaveLength(4)
     expect(screen.getByRole('combobox', { name: '所属校区' })).toBeInTheDocument()
-    expect(screen.getByText('学号仅用于登录，不公开展示；注册不代表学校官方认证。')).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: '所属校区' })).toBeInTheDocument()
+    expect(screen.queryByText(/注册不代表学校官方认证/)).not.toBeInTheDocument()
+    expect(screen.getByText('密码为 8 至 128 个字符。')).toBeInTheDocument()
     await screen.findAllByRole('link', { name: '登录' })
   })
 
@@ -77,10 +77,18 @@ describe('Phase 1 用户系统', () => {
     await screen.findAllByRole('link', { name: '登录' })
   })
 
+  it('含空白字符的注册密码不会提交', async () => {
+    renderPath('/register')
+    fillRegistration()
+    fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'valid password' } })
+    fireEvent.click(screen.getByRole('button', { name: '注册账号' }))
+    expect(screen.getByText('密码不能包含空白字符。')).toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/auth/register'))).toHaveLength(0)
+  })
+
   it('注册成功后跳转登录，提交修剪后的账号与昵称', async () => {
     renderPath('/register')
     fillRegistration()
-    fireEvent.change(screen.getByLabelText('密码'), { target: { value: '  Secret password  ' } })
     fireEvent.click(screen.getByRole('button', { name: '注册账号' }))
     expect(await screen.findByText('注册成功，请登录')).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: '登录华园易享' })).toBeInTheDocument()
@@ -89,7 +97,7 @@ describe('Phase 1 用户系统', () => {
     expect(JSON.parse(String(registration?.[1]?.body))).toMatchObject({
       nickname: '易享同学',
       student_no: 'TEST_2026_001',
-      password: '  Secret password  ',
+      password: 'Test-only-password-123',
     })
     expect(registration?.[1]?.credentials).toBe('include')
   })
@@ -173,6 +181,7 @@ describe('Phase 1 用户系统', () => {
     restoredUser = currentUser
     renderPath('/profile')
     expect(await screen.findByText('********0346')).toBeInTheDocument()
+    expect(screen.queryByText(/已脱敏/)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '个人中心' })).toBeInTheDocument()
     expect(screen.getAllByText('五山校区').length).toBeGreaterThan(0)
     expect(screen.queryByText('TEST_2026_001')).not.toBeInTheDocument()
