@@ -35,7 +35,7 @@ export function ProfilePage() {
         <div><dt>学号（已脱敏）</dt><dd>{state.user.student_no_masked}</dd></div>
       </dl>
       <InfoHint text="学号仅用于登录，公开资料不展示。" />
-      <div className="profile-nav"><Link to="/my-flow"><LayoutDashboard size={18} />我的流通</Link><Link to="/messages"><MessageCircle size={18} />消息</Link><Link to="/my-reports"><Flag size={18} />举报与申诉</Link>{state.user.is_admin && <Link to="/admin/reports"><ShieldCheck size={18} />举报管理</Link>}</div>
+      <div className="profile-nav"><Link to="/activity"><LayoutDashboard size={18} />我的流通</Link><Link to="/messages"><MessageCircle size={18} />消息</Link><Link to="/my-reports"><Flag size={18} />举报与申诉</Link>{state.user.is_admin && <Link to="/admin/reports"><ShieldCheck size={18} />举报管理</Link>}</div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <Button variant="outline" className="signout-button" type="button" disabled={busy} onClick={() => void signOut()}><LogOut size={16} />{busy ? '正在退出…' : '退出登录'}</Button>
       <InfoHint text="资料修改、头像上传和密码修改功能开发中。" />

@@ -24,7 +24,9 @@ export interface ItemInput {
 }
 
 export function imageUrl(path: string): string {
-  return path.startsWith("http") ? path : `${env.apiBaseUrl}${path.replace(/^\/api/, '')}`
+  return path.startsWith('http') || path.startsWith('blob:')
+    ? path
+    : `${env.apiBaseUrl}${path.replace(/^\/api/, '')}`
 }
 
 function parseItem(data: unknown): Item {

@@ -1,46 +1,64 @@
-import { Link, Route, Routes, useLocation } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import App from './App'
 import { AuthProvider } from './auth/AuthContext'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
-import { ProfilePage } from './pages/ProfilePage'
-import { ItemsPage } from './pages/ItemsPage'
-import { ItemDetailPage } from './pages/ItemDetailPage'
-import { ItemFormPage } from './pages/ItemFormPage'
-import { MyItemsPage } from './pages/MyItemsPage'
-import { MyTradesPage } from './pages/MyTradesPage'
-import { MyBorrowsPage } from './pages/MyBorrowsPage'
-import { MessagesPage } from './pages/MessagesPage'
-import { ReportsPage } from './pages/ReportsPage'
-import { MyGiftsPage } from './pages/MyGiftsPage'
 import { TooltipProvider } from './components/ui/tooltip'
 import { AnimateUIProvider } from '@animate-ui/react/provider'
-import { WorkbenchPage } from './pages/WorkbenchPage'
 import { LayoutGroup } from 'motion/react'
+import { Spinner } from './components/ui/spinner'
+
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then(module => ({ default: module.ProfilePage })))
+const ItemDetailPage = lazy(() => import('./pages/ItemDetailPage').then(module => ({ default: module.ItemDetailPage })))
+const ItemFormPage = lazy(() => import('./pages/ItemFormPage').then(module => ({ default: module.ItemFormPage })))
+const MessagesPage = lazy(() => import('./pages/MessagesPage').then(module => ({ default: module.MessagesPage })))
+const ReportsPage = lazy(() => import('./pages/ReportsPage').then(module => ({ default: module.ReportsPage })))
+const WorkbenchPage = lazy(() => import('./pages/WorkbenchPage').then(module => ({ default: module.WorkbenchPage })))
+
+function ActivityRedirect({ tab }: { tab?: string }) {
+  const location = useLocation()
+  const params = new URLSearchParams(location.search)
+  if (tab) params.set('tab', tab)
+  if (!params.get('tab')) params.set('tab', 'trades')
+  return <Navigate to={`/activity?${params.toString()}`} replace />
+}
+
+function RouteLoading() {
+  return (
+    <main className="route-loading" role="status" aria-label="正在加载页面">
+      <Spinner aria-hidden="true" />
+      <span>正在加载…</span>
+    </main>
+  )
+}
 
 export default function AppRoutes() {
   const location = useLocation()
   return (
     <AuthProvider><AnimateUIProvider tempo={0.85}><TooltipProvider><LayoutGroup>
-      <Routes location={location}>
-        <Route path="/" element={<App />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-        <Route path="/items" element={<ItemsPage />} />
-        <Route path="/items/:id" element={<ItemDetailPage />} />
-        <Route path="/items/new" element={<ProtectedRoute><ItemFormPage /></ProtectedRoute>} />
-        <Route path="/my-items" element={<ProtectedRoute><MyItemsPage /></ProtectedRoute>} />
-        <Route path="/my-trades" element={<ProtectedRoute><MyTradesPage /></ProtectedRoute>} />
-        <Route path="/my-borrows" element={<ProtectedRoute><MyBorrowsPage /></ProtectedRoute>} />
-        <Route path="/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
-        <Route path="/my-reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
-        <Route path="/admin/reports" element={<ProtectedRoute><ReportsPage admin /></ProtectedRoute>} />
-        <Route path="/my-gifts" element={<ProtectedRoute><MyGiftsPage /></ProtectedRoute>} />
-        <Route path="/my-flow" element={<ProtectedRoute><WorkbenchPage /></ProtectedRoute>} />
-        <Route path="*" element={<main className="auth-loading"><h1>页面不存在</h1><Link to="/">返回首页</Link></main>} />
-      </Routes>
+      <Suspense fallback={<RouteLoading />}>
+        <Routes location={location}>
+          <Route path="/" element={<App />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+          <Route path="/items" element={<App />} />
+          <Route path="/items/:id" element={<ItemDetailPage />} />
+          <Route path="/items/new" element={<ProtectedRoute><ItemFormPage /></ProtectedRoute>} />
+          <Route path="/my-items" element={<ProtectedRoute><ActivityRedirect tab="items" /></ProtectedRoute>} />
+          <Route path="/my-trades" element={<ProtectedRoute><ActivityRedirect tab="trades" /></ProtectedRoute>} />
+          <Route path="/my-borrows" element={<ProtectedRoute><ActivityRedirect tab="borrows" /></ProtectedRoute>} />
+          <Route path="/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
+          <Route path="/my-reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
+          <Route path="/admin/reports" element={<ProtectedRoute><ReportsPage admin /></ProtectedRoute>} />
+          <Route path="/my-gifts" element={<ProtectedRoute><ActivityRedirect tab="gifts" /></ProtectedRoute>} />
+          <Route path="/my-flow" element={<ProtectedRoute><ActivityRedirect /></ProtectedRoute>} />
+          <Route path="/activity" element={<ProtectedRoute><WorkbenchPage /></ProtectedRoute>} />
+          <Route path="*" element={<main className="auth-loading"><h1>页面不存在</h1><Link to="/">返回首页</Link></main>} />
+        </Routes>
+      </Suspense>
     </LayoutGroup></TooltipProvider></AnimateUIProvider></AuthProvider>
   )
 }

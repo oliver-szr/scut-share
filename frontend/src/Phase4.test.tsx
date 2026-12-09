@@ -28,7 +28,29 @@ const listing = (borrows: Borrow[]) => ({ borrows, total: borrows.length, page: 
 function renderPage(path: string) {
   render(<MemoryRouter initialEntries={[path]}><AuthProvider><Routes>
     <Route path="/items/:id" element={<ItemDetailPage />} /><Route path="/my-borrows" element={<MyBorrowsPage />} />
+    <Route path="/activity" element={<MyBorrowsPage embedded />} />
   </Routes></AuthProvider></MemoryRouter>)
+}
+
+async function chooseBorrowDates(startDay: number, endDay: number) {
+  const now = new Date()
+  const start = new Date(now.getFullYear(), now.getMonth(), startDay)
+  const end = new Date(now.getFullYear(), now.getMonth(), endDay)
+  const choose = async (index: number, date: Date) => {
+    const getTrigger = () => document.querySelectorAll<HTMLButtonElement>('.borrow-date-trigger')[index]
+    const trigger = getTrigger()
+    fireEvent.click(trigger)
+    const label = date.toLocaleDateString()
+    await waitFor(() => {
+      expect(Array.from(document.querySelectorAll('[data-day]')).some(element => element.getAttribute('data-day') === label)).toBe(true)
+    })
+    const day = Array.from(document.querySelectorAll<HTMLElement>('[data-day]')).find(element => element.getAttribute('data-day') === label)
+    fireEvent.click(day!)
+    await waitFor(() => expect(getTrigger()).toHaveTextContent(date.toLocaleDateString('zh-CN')))
+  }
+  await choose(0, start)
+  await choose(1, end)
+  return { start, end }
 }
 
 beforeEach(() => {
@@ -50,24 +72,27 @@ it('详情打开免费申请表单，以 UTC 提交时间和备注并防重复�
   fetchMock.mockImplementation((url, options) => String(url).endsWith('/borrow-requests')
     ? new Promise<Response>(resolve => { finish = resolve }) : original(url, options))
   renderPage('/items/1')
-  fireEvent.click(await screen.findByRole('button', { name: '申请免费借用' }))
-  fireEvent.change(screen.getByLabelText('预计开始时间'), { target: { value: '2030-01-01T10:00' } })
-  fireEvent.change(screen.getByLabelText('预计归还时间'), { target: { value: '2030-01-03T10:00' } })
-  fireEvent.change(screen.getByLabelText('申请备注（选填）'), { target: { value: ' 课程使用 ' } })
-  const button = screen.getByRole('button', { name: '提交借用申请' })
+  fireEvent.click(await screen.findByRole('button', { name: '申请借用' }))
+  const { start, end } = await chooseBorrowDates(2, 4)
+  start.setHours(10, 0, 0, 0)
+  end.setHours(10, 0, 0, 0)
+  fireEvent.change(screen.getByLabelText('预计开始时间时间'), { target: { value: '10:00' } })
+  fireEvent.change(screen.getByLabelText('预计归还时间时间'), { target: { value: '10:00' } })
+  fireEvent.change(screen.getByLabelText('备注（选填）'), { target: { value: ' 课程使用 ' } })
+  const button = screen.getByRole('button', { name: '提交申请' })
   fireEvent.click(button); fireEvent.click(button)
-  expect(screen.getByRole('button', { name: '正在提交…' })).toBeDisabled()
+  await waitFor(() => expect(document.querySelector<HTMLButtonElement>('form button[type="submit"]')).toBeDisabled())
   const calls = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/borrow-requests'))
   expect(calls).toHaveLength(1)
   expect(calls[0][1]).toEqual(expect.objectContaining({ method: 'POST', credentials: 'include', body: JSON.stringify({
-    requested_start_at: new Date('2030-01-01T10:00').toISOString(), expected_return_at: new Date('2030-01-03T10:00').toISOString(), note: '课程使用',
+    requested_start_at: start.toISOString(), expected_return_at: end.toISOString(), note: '课程使用',
   }) }))
-  expect(screen.queryByLabelText(/租金|押金|手续费/)).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '免费借用，无租金及押金。线下交接由双方协商。' })).toBeInTheDocument()
   finish(json(initialBorrow, 201))
   expect(await screen.findByText(/借用申请已提交/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('link', { name: '查看我的借还 →' }))
+  fireEvent.click(screen.getByRole('button', { name: '查看我的流通' }))
   expect(await screen.findByText('待物主处理')).toBeInTheDocument()
-  expect(screen.getByText('物主：物主同学')).toBeInTheDocument()
+  expect(screen.getByText('对方：物主同学')).toBeInTheDocument()
 })
 
 it('表单阻止逆序时间，重复有效申请错误保留填写内容', async () => {
@@ -75,18 +100,27 @@ it('表单阻止逆序时间，重复有效申请错误保留填写内容', asyn
   fetchMock.mockImplementation((url, options) => String(url).endsWith('/borrow-requests')
     ? Promise.resolve(json({ detail: '你已有未结束的借用申请，请到我的借还查看。' }, 409)) : original(url, options))
   renderPage('/items/1')
-  fireEvent.click(await screen.findByRole('button', { name: '申请免费借用' }))
-  fireEvent.change(screen.getByLabelText('预计开始时间'), { target: { value: '2030-01-03T10:00' } })
-  fireEvent.change(screen.getByLabelText('预计归还时间'), { target: { value: '2030-01-01T10:00' } })
-  const form = screen.getByRole('button', { name: '提交借用申请' }).closest('form')!
+  fireEvent.click(await screen.findByRole('button', { name: '申请借用' }))
+  await chooseBorrowDates(4, 2)
+  fireEvent.change(screen.getByLabelText('预计开始时间时间'), { target: { value: '10:00' } })
+  fireEvent.change(screen.getByLabelText('预计归还时间时间'), { target: { value: '10:00' } })
+  const form = screen.getByRole('button', { name: '提交申请' }).closest('form')!
   fireEvent.submit(form)
   expect(await screen.findByRole('alert')).toHaveTextContent('预计归还时间必须晚于预计开始时间')
   expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/borrow-requests'))).toHaveLength(0)
-  fireEvent.change(screen.getByLabelText('预计归还时间'), { target: { value: '2030-01-05T10:00' } })
+  fireEvent.click(document.querySelectorAll<HTMLButtonElement>('.borrow-date-trigger')[1])
+  const end = new Date()
+  end.setDate(5)
+  const endLabel = end.toLocaleDateString()
+  await waitFor(() => {
+    expect(Array.from(document.querySelectorAll('[data-day]')).some(element => element.getAttribute('data-day') === endLabel)).toBe(true)
+  })
+  fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>('[data-day]')).find(element => element.getAttribute('data-day') === endLabel)!)
+  await waitFor(() => expect(document.querySelectorAll<HTMLButtonElement>('.borrow-date-trigger')[1]).toHaveTextContent(end.toLocaleDateString('zh-CN')))
   fireEvent.submit(form)
   expect(await screen.findByRole('alert')).toHaveTextContent('你已有未结束的借用申请')
-  expect(screen.getByLabelText('预计开始时间')).toHaveValue('2030-01-03T10:00')
-  expect(screen.getByRole('button', { name: '提交借用申请' })).toBeEnabled()
+  expect(screen.getByLabelText('预计开始时间时间')).toHaveValue('10:00')
+  expect(screen.getByRole('button', { name: '提交申请' })).toBeEnabled()
 })
 
 it('借出列表允许物主同意、拒绝并确认已交出，单方交接仍待确认', async () => {
@@ -107,16 +141,18 @@ it('借出列表允许物主同意、拒绝并确认已交出，单方交接仍�
     return json({})
   })
   renderPage('/my-borrows')
-  fireEvent.click(screen.getByRole('button', { name: '我借出的' }))
+  fireEvent.click(await screen.findByRole('tab', { name: '我借出的' }))
   const first = await screen.findByRole('article', { name: '借还 7' })
-  expect(within(first).getByText('借用人：借用同学')).toBeInTheDocument()
+  expect(within(first).getByText('对方：借用同学')).toBeInTheDocument()
   fireEvent.click(within(first).getByRole('button', { name: '同意申请' }))
   fireEvent.click(await screen.findByRole('button', { name: '确认已交出物品' }))
-  await waitFor(() => expect(screen.getByText('借出确认 · 物主：已确认 · 借用人：未确认')).toBeInTheDocument())
+  fireEvent.click(await screen.findByRole('button', { name: '确认交接' }))
+  await screen.findByText('等待借用人确认交接')
   expect(screen.getByText('待交接')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '取消待交接' })).not.toBeInTheDocument()
   fireEvent.click(within(screen.getByRole('article', { name: '借还 8' })).getByRole('button', { name: '拒绝申请' }))
-  expect(await screen.findByText('已拒绝')).toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: '确认拒绝' }))
+  expect(await screen.findByText('借用申请已拒绝。')).toBeInTheDocument()
 })
 
 it('借用人交接与归还确认各等待另一方，逾期不改变状态，归还后保留历史', async () => {
@@ -130,21 +166,24 @@ it('借用人交接与归还确认各等待另一方，逾期不改变状态，�
   })
   renderPage('/my-borrows')
   fireEvent.click(await screen.findByRole('button', { name: '确认已收到物品' }))
+  fireEvent.click(await screen.findByRole('button', { name: '确认交接' }))
   expect(await screen.findByText('你的交接确认已记录，等待对方确认。')).toBeInTheDocument()
-  await screen.findByText('借出确认 · 物主：未确认 · 借用人：已确认')
+  await screen.findByText('等待物主确认交接')
   expect(screen.queryByRole('button', { name: '确认已归还物品' })).not.toBeInTheDocument()
   borrow = { ...borrow, owner_handover_confirmed_at: timestamp, borrowed_at: timestamp, status: 'borrowed' }
-  fireEvent.click(screen.getByRole('button', { name: '刷新借还' }))
+  fireEvent.click(screen.getByRole('button', { name: '刷新' }))
   const returnButton = await screen.findByRole('button', { name: '确认已归还物品' })
   expect(screen.getByText('已逾期')).toBeInTheDocument()
   expect(screen.getByText('借用中')).toBeInTheDocument()
   fireEvent.click(returnButton)
+  fireEvent.click(await screen.findByRole('button', { name: '确认归还' }))
   expect(await screen.findByText('你的归还确认已记录，等待对方确认。')).toBeInTheDocument()
   await screen.findByText('待双方确认归还')
   expect(screen.queryByRole('button', { name: '确认已归还物品' })).not.toBeInTheDocument()
   borrow = { ...borrow, owner_return_confirmed_at: timestamp, completed_at: timestamp, status: 'completed' }
-  fireEvent.click(screen.getByRole('button', { name: '刷新借还' }))
+  fireEvent.click(screen.getByRole('button', { name: '刷新' }))
   expect(await screen.findByText('已归还')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '查看进度' }))
   expect(screen.getByText(/归还完成：/)).toBeInTheDocument()
   expect(screen.queryByText('已逾期')).not.toBeInTheDocument()
 })
@@ -159,9 +198,10 @@ it('物主可以确认收到归还物品并展示双方完成反馈', async () =
     return json(listing(parsed.searchParams.get('role') === 'owner' ? [borrow] : []))
   })
   renderPage('/my-borrows')
-  fireEvent.click(screen.getByRole('button', { name: '我借出的' }))
+  fireEvent.click(await screen.findByRole('tab', { name: '我借出的' }))
   fireEvent.click(await screen.findByRole('button', { name: '确认已收到归还物品' }))
-  expect(await screen.findByText('双方已确认归还，物品重新可借，历史记录已保留。')).toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: '确认归还' }))
+  expect(await screen.findByText('双方已确认归还，物品恢复可借。')).toBeInTheDocument()
   expect(await screen.findByText('已归还')).toBeInTheDocument()
 })
 
@@ -170,5 +210,5 @@ it('借用中物品详情隐藏申请入口', async () => {
   fetchMock.mockImplementation((url, options) => String(url).endsWith('/items/1') ? Promise.resolve(json({ ...item, availability: 'borrowed' })) : original(url, options))
   renderPage('/items/1')
   expect(await screen.findByText('借用中')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: '申请免费借用' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '申请借用' })).not.toBeInTheDocument()
 })

@@ -15,15 +15,15 @@ afterEach(() => { vi.unstubAllGlobals(); fetchMock.mockReset() })
 describe('发现页', () => {
   it('展示三种流通方式并读取真实物品接口', async () => {
     renderHome()
-    expect(screen.getByRole('heading', { level: 1, name: '发现身边的物品' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: '二手出售' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: '免费借还' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: '免费转赠' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '校园集市' })).toBeInTheDocument()
+    expect(screen.getByText('二手出售')).toBeInTheDocument()
+    expect(screen.getByText('免费借还')).toBeInTheDocument()
+    expect(screen.getByText('免费转赠')).toBeInTheDocument()
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/items'))).toBe(true))
   })
   it('切换流通方式会更新接口筛选', async () => {
     renderHome()
-    fireEvent.click(screen.getByRole('tab', { name: '二手出售' }))
+    fireEvent.click(screen.getByRole('link', { name: '逛二手' }))
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('mode=sale'))).toBe(true))
   })
   it('接口错误时提供重试', async () => {

@@ -42,6 +42,9 @@ def test_sale_consultation_reused_without_trade_and_other_buyers_isolated(actors
     first = created.json()
     assert first["context_type"] == "sale_item" and first["other_user"]["nickname"] == "物主同学"
     assert first["borrow_request_id"] is None and first["last_message"] is None
+    assert first["related_record_exists"] is False
+    assert first["item"]["mode"] == "sale" and first["item"]["availability"] == "available"
+    assert first["item"]["price_cents"] is not None and first["item"]["status"] == "published"
     assert sale_chat(buyer, item).json()["id"] == first["id"]
     second = sale_chat(other, item).json()
     assert second["id"] != first["id"]
@@ -77,6 +80,7 @@ def test_trade_contact_uses_record_participants_and_survives_completion(actors):
     # The reserved buyer can still open the record's chat without an arbitrary target ID.
     chat = owner.post(path + "/conversation", headers=ORIGIN, json={}).json()
     assert chat["other_user"]["id"] == trade["buyer_id"]
+    assert chat["related_record_exists"] is True
     assert buyer.post(path + "/conversation", headers=ORIGIN).json()["id"] == chat["id"]
     assert sale_chat(buyer, item).json()["id"] == chat["id"]
     assert send(buyer, chat["id"], "约好线下交付").status_code == 201

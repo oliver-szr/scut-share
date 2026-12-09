@@ -15,9 +15,27 @@ globalThis.ResizeObserver ??= class ResizeObserver {
   disconnect() {}
 }
 
+globalThis.IntersectionObserver ??= class IntersectionObserver {
+  root = null
+  rootMargin = ''
+  thresholds = []
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() { return [] }
+}
+
+if (typeof globalThis.SVGGeometryElement === 'undefined') {
+  Object.defineProperty(globalThis, 'SVGGeometryElement', {
+    value: SVGElement,
+    configurable: true,
+  })
+}
+
 Element.prototype.animate ??= (() => ({
   finished: Promise.resolve(), cancel() {}, finish() {}, play() {}, pause() {}, reverse() {},
   addEventListener() {}, removeEventListener() {},
 })) as unknown as typeof Element.prototype.animate
+Element.prototype.getAnimations ??= (() => []) as typeof Element.prototype.getAnimations
 
 afterEach(() => cleanup())
