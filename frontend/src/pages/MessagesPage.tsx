@@ -665,7 +665,6 @@ export function MessagesPage() {
                   <EmptyHeader>
                     <EmptyMedia variant="icon"><MessageCircle /></EmptyMedia>
                     <EmptyTitle>选择一个会话</EmptyTitle>
-                    <EmptyDescription>只有会话双方可以查看和发送消息。</EmptyDescription>
                   </EmptyHeader>
                   <EmptyContent>
                     <span>从左侧列表选择同学开始沟通</span>

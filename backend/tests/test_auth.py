@@ -65,6 +65,7 @@ def test_missing_required_field(client, field):
     ("nickname", " "), ("nickname", "a"), ("nickname", "同" * 31),
     ("student_no", "a"), ("student_no", "abc@123"), ("student_no", "a" * 33),
     ("campus", "其他校区"), ("password", "p@5"), ("password", "x" * 129),
+    ("password", "valid password"), ("password", "valid\tpassword"),
 ])
 def test_invalid_registration_is_rejected_without_echoing_input(client, field, value):
     payload = {"nickname": "测试同学", "student_no": "ACCOUNT_A", "password": PASSWORD, "campus": "五山校区"}

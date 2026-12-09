@@ -63,7 +63,7 @@ export function ProfilePage() {
             <div>
               <h2>{user.nickname}</h2>
               <p><MapPin size={16} aria-hidden="true" />{user.campus}</p>
-              <p>学号（已脱敏）<span>{user.student_no_masked}</span></p>
+              <p>学号 <span>{user.student_no_masked}</span></p>
             </div>
           </CardHeader>
           <CardContent>
