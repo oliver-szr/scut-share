@@ -28,14 +28,15 @@ beforeEach(() => {
 })
 afterEach(() => { vi.unstubAllGlobals(); fetchMock.mockReset() })
 
-function renderPet() {
+async function renderPet() {
   render(<MemoryRouter><AuthProvider><XiaomanPet /></AuthProvider></MemoryRouter>)
   fireEvent.click(screen.getByRole('button', { name: /小满，点击打开/ }))
   fireEvent.click(screen.getByRole('button', { name: '聊天' }))
+  await screen.findByRole('dialog', {}, { timeout: 5000 })
 }
 
 it('uses the system service and shows three prompts and remaining uses', async () => {
-  renderPet()
+  await renderPet()
   expect(await screen.findByText('今日剩余 2 次')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '给我推荐今天的平台精选好物' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '检查我的物品的发布状态' })).toBeInTheDocument()
@@ -50,7 +51,7 @@ it('uses the system service and shows three prompts and remaining uses', async (
 
 it('shows a login route for an anonymous visitor', async () => {
   loggedIn = false
-  renderPet()
+  await renderPet()
   expect(await screen.findByText('登录后与小满聊天。')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: '前往登录' })).toHaveAttribute('href', '/login')
   expect(screen.getByRole('button', { name: '发送给小满' })).toBeDisabled()
@@ -59,7 +60,7 @@ it('shows a login route for an anonymous visitor', async () => {
 
 it('renders Markdown without raw HTML', async () => {
   chatReply = '**借还流程**\n\n1. 申请借用\n2. 双方确认\n\n| 状态 | 操作 |\n| --- | --- |\n| 待归还 | 确认归还 |\n\n<img src="https://example.com/x.png" />'
-  renderPet()
+  await renderPet()
   await screen.findByText('今日剩余 2 次')
   fireEvent.change(screen.getByLabelText('问小满'), { target: { value: '借还流程？' } })
   fireEvent.click(screen.getByRole('button', { name: '发送给小满' }))
@@ -71,7 +72,7 @@ it('renders Markdown without raw HTML', async () => {
 })
 
 it('moves and resizes the chat window', async () => {
-  renderPet()
+  await renderPet()
   const dialog = await screen.findByRole('dialog')
   const header = dialog.querySelector('.xiaoman-chat-header') as HTMLElement
   const x = parseFloat(dialog.style.left), y = parseFloat(dialog.style.top)

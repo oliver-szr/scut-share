@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useLocation } from 'react-router-dom'
 import { MessageCircle, Settings2, Sparkles } from 'lucide-react'
-import { XiaomanChat } from './XiaomanChat'
 import { Button } from './ui/button'
 import './xiaoman-pet.css'
+
+const XiaomanChat = lazy(() => import('./XiaomanChat').then(module => ({ default: module.XiaomanChat })))
 
 export type XiaomanPose = 'idle' | 'hop' | 'wave' | 'cheer' | 'offer' | 'run' | 'gift' | 'think' | 'lift' | 'lift2' | 'sleepReady' | 'sleep' | 'wake'
 export type XiaomanReaction = { pose: XiaomanPose; message?: string }
@@ -455,7 +456,11 @@ export function XiaomanPet() {
     <i className="xiaoman-land-puff xiaoman-land-puff-left" />
     <i className="xiaoman-land-puff xiaoman-land-puff-right" />
   </span>}
-  {chatMounted && <XiaomanChat open={chatOpen} onOpenChange={setChatOpen} onClosed={() => setChatMounted(false)} />}
+  {chatMounted && (
+    <Suspense fallback={null}>
+      <XiaomanChat open={chatOpen} onOpenChange={setChatOpen} onClosed={() => setChatMounted(false)} />
+    </Suspense>
+  )}
   </>
 }
 
