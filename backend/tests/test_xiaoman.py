@@ -10,6 +10,20 @@ PASSWORD = "Test-only-password-123"
 KEY = "test-deepseek-key-123456"
 
 
+def test_system_prompt_describes_complete_platform_workflows():
+    prompt = xiaoman.SYSTEM_CONTEXT
+
+    for phrase in (
+        "沟通", "模拟付款", "待发货", "已发货", "已收货",
+        "借用申请", "借出交接", "归还确认",
+        "领取申请", "转赠完成",
+        "我的流通", "/activity", "/messages",
+    ):
+        assert phrase in prompt
+    for phrase in ("待开发", "规划中", "仅供演示", "以页面为准"):
+        assert phrase not in prompt
+
+
 def sign_in(client, student_no):
     assert client.post("/api/auth/register", headers=ORIGIN, json={
         "student_no": student_no, "nickname": "测试同学", "password": PASSWORD, "campus": "五山校区",
