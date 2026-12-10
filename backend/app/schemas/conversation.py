@@ -47,7 +47,7 @@ class ConversationItemResponse(BaseModel):
 
 class ConversationResponse(BaseModel):
     id: int
-    context_type: Literal["sale_item", "borrow_request"]
+    context_type: Literal["sale_item", "gift_item", "borrow_request"]
     item_id: int
     borrow_request_id: int | None
     related_record_exists: bool

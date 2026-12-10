@@ -11,15 +11,15 @@
 }
 .xiaoman-land-ring {
   position: absolute; left: 50%; bottom: 7px; width: 30px; height: 10px;
-  border: 2px solid #8bc4f4; border-radius: 50%;
-  box-shadow: 0 0 8px rgb(132 195 248 / .45);
+  border: 2px solid #bbbbbb; border-radius: 50%;
+  box-shadow: 0 0 8px rgb(185 185 185 / .45);
   animation: xiaoman-land-ring 420ms ease-out forwards;
 }
-.xiaoman-land-ring-inner { width: 17px; height: 6px; border-color: #c9e9ff; animation-delay: 45ms; }
+.xiaoman-land-ring-inner { width: 17px; height: 6px; border-color: #e4e4e4; animation-delay: 45ms; }
 .xiaoman-land-puff {
   position: absolute; bottom: 10px; width: 8px; height: 8px;
-  border-radius: 50%; background: #d8efff;
-  box-shadow: 0 0 5px rgb(113 182 241 / .55);
+  border-radius: 50%; background: #ebebeb;
+  box-shadow: 0 0 5px rgb(172 172 172 / .55);
   animation: xiaoman-land-puff 360ms ease-out forwards;
 }
 .xiaoman-land-puff-left { left: 35px; --puff-x: -26px; }
@@ -34,24 +34,24 @@
   -webkit-tap-highlight-color: transparent;
 }
 .xiaoman-dragging .xiaoman-figure { cursor: grabbing; }
-.xiaoman-figure:focus-visible, .xiaoman-restore:focus-visible, .xiaoman-menu a:focus-visible, .xiaoman-menu button:focus-visible { outline: 3px solid #b58a25; outline-offset: 3px; }
+.xiaoman-figure:focus-visible, .xiaoman-restore:focus-visible, .xiaoman-menu a:focus-visible, .xiaoman-menu button:focus-visible { outline: 3px solid #8c8c8c; outline-offset: 3px; }
 .xiaoman-orb {
   position: absolute; left: 0; bottom: 0; display: block; width: 110px; height: 110px;
-  transform-origin: 50% 88%; filter: drop-shadow(0 0 1.5px #7daef2) drop-shadow(0 8px 8px rgb(10 26 54 / .24));
+  transform-origin: 50% 88%; filter: drop-shadow(0 0 1.5px #a8a8a8) drop-shadow(0 8px 8px rgb(25 25 25 / .24));
   will-change: transform;
 }
-.xiaoman-body { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; pointer-events: none; }
+.xiaoman-body { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; pointer-events: none; filter: grayscale(1); }
 .xiaoman-eye {
   position: absolute; top: 31%; width: 23%; height: 27%; overflow: hidden;
-  border-radius: 51% 51% 48% 48%; background: #fff9ed;
-  box-shadow: inset 1px 2px 2px rgb(3 13 37 / .18), 0 0 1px rgb(255 255 255 / .5);
+  border-radius: 51% 51% 48% 48%; background: #f9f9f9;
+  box-shadow: inset 1px 2px 2px rgb(13 13 13 / .18), 0 0 1px rgb(255 255 255 / .5);
   transform-origin: 50% 55%; animation: xiaoman-blink 5.4s linear infinite;
 }
 .xiaoman-eye-left { left: 22%; }
 .xiaoman-eye-right { left: 54%; }
 .xiaoman-pupil {
   position: absolute; left: 24%; top: 10%; width: 67%; height: 72%; display: block;
-  border-radius: 50%; background: radial-gradient(ellipse at 48% 88%, #07142f 0 44%, #132c61 62%, #061536 100%);
+  border-radius: 50%; background: radial-gradient(ellipse at 48% 88%, #131313 0 44%, #2b2b2b 62%, #141414 100%);
   transform: translate(calc(var(--xiaoman-gaze-x) + var(--travel-gaze-x)), var(--xiaoman-gaze-y));
   transition: transform 100ms ease-out;
 }
@@ -66,7 +66,7 @@
 .xiaoman-pose-wave .xiaoman-eye { animation: none; transform: scaleY(.88) rotate(-8deg); }
 .xiaoman-pose-offer .xiaoman-eye, .xiaoman-pose-gift .xiaoman-eye { animation: none; transform: scale(1.06); }
 .xiaoman-pose-sleepReady .xiaoman-eye { animation: none; transform: scaleY(.52); }
-.xiaoman-pose-sleep .xiaoman-eye { animation: none; top: 42%; height: 11%; background: transparent; border-bottom: 3px solid #fff2d6; border-radius: 0 0 50% 50%; box-shadow: none; }
+.xiaoman-pose-sleep .xiaoman-eye { animation: none; top: 42%; height: 11%; background: transparent; border-bottom: 3px solid #f3f3f3; border-radius: 0 0 50% 50%; box-shadow: none; }
 .xiaoman-pose-sleep .xiaoman-eye-left { transform: rotate(10deg); }
 .xiaoman-pose-sleep .xiaoman-eye-right { transform: rotate(-10deg); }
 .xiaoman-pose-sleep .xiaoman-pupil { display: none; }
@@ -79,48 +79,48 @@
 .xiaoman-pose-lift .xiaoman-eye, .xiaoman-pose-lift2 .xiaoman-eye { transform: scaleY(.78) rotate(-8deg); animation: xiaoman-panic-eyes 310ms ease-in-out infinite alternate; }
 .xiaoman-pose-lift .xiaoman-pupil { transform: translate(-3px, 4px); }
 .xiaoman-pose-lift2 .xiaoman-pupil { transform: translate(3px, 4px); }
-.xiaoman-tear { position: absolute; top: 57%; width: 9px; height: 20px; border-radius: 60% 60% 65% 65%; background: linear-gradient(#d6f5ff, #64b8f7); box-shadow: 0 0 3px #c2e9ff; animation: xiaoman-tears 580ms ease-in infinite; }
+.xiaoman-tear { position: absolute; top: 57%; width: 9px; height: 20px; border-radius: 60% 60% 65% 65%; background: linear-gradient(#efefef, #ababab); box-shadow: 0 0 3px #e2e2e2; animation: xiaoman-tears 580ms ease-in infinite; }
 .xiaoman-tear-left { left: 28%; transform: rotate(15deg); }
 .xiaoman-tear-right { right: 23%; animation-delay: 160ms; }
-.xiaoman-struggle { position: absolute; top: 64px; width: 17px; height: 18px; border-top: 3px solid #78b4f6; border-radius: 50%; opacity: 0; pointer-events: none; animation: xiaoman-struggle-line 360ms ease-in-out infinite alternate; }
+.xiaoman-struggle { position: absolute; top: 64px; width: 17px; height: 18px; border-top: 3px solid #acacac; border-radius: 50%; opacity: 0; pointer-events: none; animation: xiaoman-struggle-line 360ms ease-in-out infinite alternate; }
 .xiaoman-struggle-left { left: -10px; transform: rotate(-55deg); }
 .xiaoman-struggle-right { right: -10px; transform: rotate(55deg); animation-delay: 160ms; }
 .xiaoman-symbol { position: absolute; z-index: 3; font-family: system-ui, sans-serif; font-weight: 800; pointer-events: none; }
-.xiaoman-sparkle { top: 22px; right: -5px; color: #e7b84b; font-size: 27px; text-shadow: 0 2px 3px #fff6df; animation: xiaoman-symbol-pop 700ms ease-out infinite alternate; }
-.xiaoman-question { top: 5px; right: -5px; color: #5f95dc; font-size: 28px; animation: xiaoman-symbol-pop 900ms ease-out infinite alternate; }
-.xiaoman-zzz { top: 3px; right: -12px; color: #a9c8fa; font-size: 22px; letter-spacing: 2px; text-shadow: 0 2px 5px #172d58; animation: xiaoman-zzz-float 2200ms ease-in-out infinite; }
-.xiaoman-prop { position: absolute; z-index: 3; right: -3px; bottom: 4px; width: 49px; height: 49px; overflow: visible; filter: drop-shadow(0 3px 4px rgb(19 32 59 / .22)); animation: xiaoman-prop-rise 650ms ease-out both; pointer-events: none; }
+.xiaoman-sparkle { top: 22px; right: -5px; color: #bababa; font-size: 27px; text-shadow: 0 2px 3px #f6f6f6; animation: xiaoman-symbol-pop 700ms ease-out infinite alternate; }
+.xiaoman-question { top: 5px; right: -5px; color: #8f8f8f; font-size: 28px; animation: xiaoman-symbol-pop 900ms ease-out infinite alternate; }
+.xiaoman-zzz { top: 3px; right: -12px; color: #c5c5c5; font-size: 22px; letter-spacing: 2px; text-shadow: 0 2px 5px #2b2b2b; animation: xiaoman-zzz-float 2200ms ease-in-out infinite; }
+.xiaoman-prop { position: absolute; z-index: 3; right: -3px; bottom: 4px; width: 49px; height: 49px; overflow: visible; filter: grayscale(1) drop-shadow(0 3px 4px rgb(31 31 31 / .22)); animation: xiaoman-prop-rise 650ms ease-out both; pointer-events: none; }
 .xiaoman-book { right: -6px; bottom: 6px; width: 54px; }
 .xiaoman-bubble {
   position: absolute; right: 100px; bottom: 108px; width: max-content; max-width: min(220px, 65vw);
-  padding: 9px 12px; border: 1px solid #cfdfd2; border-radius: 14px 14px 4px 14px;
-  background: #fffef8; color: #25634d; font-size: 12px; line-height: 1.55;
-  box-shadow: 0 5px 18px rgb(24 64 48 / .12);
+  padding: 9px 12px; border: 1px solid #dbdbdb; border-radius: 14px 14px 4px 14px;
+  background: #fefefe; color: #545454; font-size: 12px; line-height: 1.55;
+  box-shadow: 0 5px 18px rgb(54 54 54 / .12);
 }
 .xiaoman-near-left .xiaoman-bubble { left: 98px; right: auto; border-radius: 14px 14px 14px 4px; }
 .xiaoman-menu {
   position: absolute; right: 98px; bottom: 10px; width: 188px; max-height: min(75vh, 460px);
-  overflow-y: auto; display: grid; gap: 4px; padding: 10px; border: 1px solid #d8e3d7;
-  border-radius: 15px; background: #fffef8; box-shadow: 0 10px 28px rgb(24 64 48 / .16); pointer-events: auto;
+  overflow-y: auto; display: grid; gap: 4px; padding: 10px; border: 1px solid #e0e0e0;
+  border-radius: 15px; background: #fefefe; box-shadow: 0 10px 28px rgb(54 54 54 / .16); pointer-events: auto;
 }
 .xiaoman-near-left .xiaoman-menu { left: 98px; right: auto; }
-.xiaoman-menu-group { display: grid; gap: 2px; padding: 3px 0; border-top: 1px solid #e7eee4; border-bottom: 1px solid #e7eee4; }
-.xiaoman-menu strong { color: #25634d; font-size: 12px; margin: 2px 6px 5px; }
+.xiaoman-menu-group { display: grid; gap: 2px; padding: 3px 0; border-top: 1px solid #ececec; border-bottom: 1px solid #ececec; }
+.xiaoman-menu strong { color: #545454; font-size: 12px; margin: 2px 6px 5px; }
 .xiaoman-menu a, .xiaoman-menu button {
   display: block; width: 100%; padding: 8px 9px; border: 0; border-radius: 8px;
-  background: transparent; color: #3d5749; font: inherit; font-size: 12px; text-align: left; cursor: pointer;
+  background: transparent; color: #505050; font: inherit; font-size: 12px; text-align: left; cursor: pointer;
 }
 .xiaoman-menu .xiaoman-menu-entry {
-  display: flex; align-items: center; justify-content: space-between;
-  color: #25634d; font-weight: 700;
+  display: flex; align-items: center; gap: 10px;
+  color: #545454; font-weight: 700;
 }
-.xiaoman-menu-entry span { font-size: 18px; line-height: 1; }
-.xiaoman-menu .xiaoman-menu-back { color: #5b7364; }
-.xiaoman-menu a:hover, .xiaoman-menu button:hover { background: #edf5ed; }
+.xiaoman-menu-entry span { margin-left: auto; font-size: 18px; line-height: 1; }
+.xiaoman-menu .xiaoman-menu-back { color: #6d6d6d; }
+.xiaoman-menu a:hover, .xiaoman-menu button:hover { background: #f3f3f3; }
 .xiaoman-restore {
   position: fixed; right: 16px; bottom: 16px; z-index: 40; padding: 9px 13px;
-  border: 1px solid #cbdccf; border-radius: 999px; background: #fffef8; color: #25634d;
-  box-shadow: 0 4px 14px rgb(24 64 48 / .13); font-size: 12px; cursor: pointer;
+  border: 1px solid #d7d7d7; border-radius: 999px; background: #fefefe; color: #545454;
+  box-shadow: 0 4px 14px rgb(54 54 54 / .13); font-size: 12px; cursor: pointer;
 }
 .xiaoman-still .xiaoman-figure, .xiaoman-still .xiaoman-orb, .xiaoman-still .xiaoman-eye, .xiaoman-still .xiaoman-symbol { animation: none; }
 @keyframes xiaoman-land-ring {

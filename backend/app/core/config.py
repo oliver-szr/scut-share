@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -25,6 +25,20 @@ class Settings(BaseSettings):
     session_cookie_name: str = Field(default="scut_share_session", pattern=r"^[A-Za-z0-9_]{1,64}$")
     upload_dir: Path = Path("data/uploads")
     max_image_bytes: int = Field(default=5 * 1024 * 1024, ge=1, le=20 * 1024 * 1024)
+    deepseek_api_key: SecretStr | None = None
+    deepseek_model: Literal["deepseek-flash", "deepseek-v4-pro"] = "deepseek-flash"
+    deepseek_proxy_url: str | None = None
+    xiaoman_daily_limit: int = Field(default=20, ge=1, le=200)
+
+    @field_validator("deepseek_proxy_url")
+    @classmethod
+    def validate_deepseek_proxy(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+        parsed = urlsplit(value)
+        if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost"} or parsed.port is None or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
+            raise ValueError("DEEPSEEK_PROXY_URL must be a local HTTP proxy without credentials or paths")
+        return value
 
     @model_validator(mode="after")
     def validate_production_cookies(self):

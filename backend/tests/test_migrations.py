@@ -16,8 +16,8 @@ def test_migration_initializes_fresh_database_and_matches_models(tmp_path):
         with engine.connect() as connection:
             config.attributes["connection"] = connection
             command.upgrade(config, "head")
-            assert set(inspect(connection).get_table_names()) == {"users", "auth_sessions", "items", "item_images", "trade_intents", "borrow_requests", "conversations", "messages", "reports", "report_appeals", "gift_requests", "alembic_version"}
-            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261012_07"
+            assert set(inspect(connection).get_table_names()) == {"users", "auth_sessions", "items", "item_images", "trade_intents", "borrow_requests", "conversations", "messages", "reports", "report_appeals", "gift_requests", "xiaoman_usage", "alembic_version"}
+            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261210_08"
             assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
             connection.commit()
             command.upgrade(config, "head")  # Applying head twice does not recreate data.

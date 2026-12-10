@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ComponentType } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Gift, Package, RefreshCw, Repeat2, ShoppingBag } from 'lucide-react'
@@ -7,6 +7,8 @@ import { MyGiftsPage } from './MyGiftsPage'
 import { MyItemsPage } from './MyItemsPage'
 import { MyTradesPage } from './MyTradesPage'
 import { SiteHeader } from '../components/SiteHeader'
+import { giftsApi } from '../api/gifts'
+import { tradesApi } from '../api/trades'
 import { Button } from '../components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs'
 
@@ -30,6 +32,14 @@ const sections = [
 export function WorkbenchPage() {
   const [params, setParams] = useSearchParams()
   const [refreshToken, setRefreshToken] = useState(0)
+  const [pendingGifts, setPendingGifts] = useState(0)
+  const [pendingTrades, setPendingTrades] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    void giftsApi.pendingCount(controller.signal).then(result => setPendingGifts(result.count)).catch(() => {})
+    void tradesApi.pendingCount(controller.signal).then(result => setPendingTrades(result.count)).catch(() => {})
+    return () => controller.abort()
+  }, [refreshToken])
   const active = sections.find(section => section.id === params.get('tab')) ?? sections[0]
   const View = active.view
 
@@ -61,6 +71,8 @@ export function WorkbenchPage() {
               <TabsTrigger key={id} value={id}>
                 <Icon size={17} />
                 {title}
+                {id === 'trades' && pendingTrades > 0 && <span className="activity-pending-count" aria-label={`待处理购买意向 ${pendingTrades} 条`}>{pendingTrades}</span>}
+                {id === 'gifts' && pendingGifts > 0 && <span className="activity-pending-count" aria-label={`待处理领取申请 ${pendingGifts} 条`}>{pendingGifts}</span>}
               </TabsTrigger>
             ))}
           </TabsList>

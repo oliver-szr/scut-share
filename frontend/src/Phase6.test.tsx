@@ -164,7 +164,7 @@ it('挂牌价格参考显示真实响应范围和限定说明，同校区不足�
   render(<MemoryRouter><PriceReference itemId={1} /></MemoryRouter>)
   expect(await screen.findByText('¥10 – ¥30')).toBeInTheDocument()
   expect(screen.getByText('3 件相关在售物品')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: '根据相关在售物品的挂牌价统计，未核验品牌、型号或成色。' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '参考同类在售物品的挂牌价。' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /教材甲/ })).toHaveAttribute('href', '/items/2')
   fireEvent.click(screen.getByRole('switch', { name: '仅看同校区' }))
   expect(await screen.findByText('参考数据不足')).toBeInTheDocument()

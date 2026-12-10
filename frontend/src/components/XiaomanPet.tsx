@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
+import { MessageCircle, Settings2, Sparkles } from 'lucide-react'
 import { XiaomanChat } from './XiaomanChat'
 import './xiaoman-pet.css'
 
@@ -70,6 +71,7 @@ export function XiaomanPet() {
   const [paused, setPaused] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [interactionOpen, setInteractionOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [pose, setPose] = useState<XiaomanPose>('idle')
   const [message, setMessage] = useState('')
@@ -285,7 +287,7 @@ export function XiaomanPet() {
     return () => { window.clearTimeout(next); window.clearTimeout(clear) }
   }, [hidden, paused, menuOpen, chatOpen, dragging])
 
-  useEffect(() => { setMenuOpen(false); setInteractionOpen(false) }, [pathname])
+  useEffect(() => { setMenuOpen(false); setInteractionOpen(false); setSettingsOpen(false) }, [pathname])
   useEffect(() => {
     const onResize = () => { setMoveMs(0); setPosition(current => clampPosition(current, compact)) }
     window.addEventListener('resize', onResize)
@@ -403,7 +405,12 @@ export function XiaomanPet() {
   <div className={dockClass} style={dockStyle} ref={dockRef}>
     {message && <div className="xiaoman-bubble" aria-hidden="true">{message}</div>}
     {menuOpen && <div className="xiaoman-menu" aria-label="小满快捷菜单">
-      {interactionOpen ? <>
+      {settingsOpen ? <>
+        <button className="xiaoman-menu-back" type="button" onClick={() => setSettingsOpen(false)}>‹ 返回菜单</button>
+        <strong>小满设置</strong>
+        <button type="button" onClick={() => { setPaused(value => !value); setMenuOpen(false); setSettingsOpen(false) }}>{paused ? '继续自由活动' : '停在原地'}</button>
+        <button type="button" onClick={hide}>暂时收起小满</button>
+      </> : interactionOpen ? <>
         <button className="xiaoman-menu-back" type="button" onClick={() => setInteractionOpen(false)}>‹ 返回菜单</button>
         <strong>和小满互动</strong>
         <div className="xiaoman-menu-group" aria-label="选择小满的姿势">
@@ -416,20 +423,15 @@ export function XiaomanPet() {
           <button type="button" onClick={chooseSleep}>原地睡一会儿</button>
           <button type="button" onClick={chooseWalk}>继续跳跃</button>
         </div>
-        <button type="button" onClick={() => { setPaused(value => !value); setMenuOpen(false); setInteractionOpen(false) }}>{paused ? '继续动一动' : '暂停动画'}</button>
       </> : <>
-        <strong>小满陪你逛华园</strong>
-        <button className="xiaoman-menu-entry" type="button" onClick={() => setInteractionOpen(true)}>和小满互动<span aria-hidden="true">›</span></button>
-        <button className="xiaoman-menu-entry" type="button" onClick={() => { setMenuOpen(false); setChatOpen(true) }}>和小满聊聊<span aria-hidden="true">›</span></button>
-        <div className="xiaoman-menu-group" aria-label="快捷入口">
-          <Link to="/items" onClick={() => setMenuOpen(false)}>浏览物品</Link>
-          <Link to="/activity?tab=borrows" onClick={() => setMenuOpen(false)}>我的借还</Link>
-        </div>
-        <button type="button" onClick={hide}>暂时收起小满</button>
+        <strong>小满</strong>
+        <button className="xiaoman-menu-entry" type="button" onClick={() => setSettingsOpen(true)}><Settings2 size={16} />设置<span aria-hidden="true">›</span></button>
+        <button className="xiaoman-menu-entry" type="button" onClick={() => setInteractionOpen(true)}><Sparkles size={16} />互动<span aria-hidden="true">›</span></button>
+        <button className="xiaoman-menu-entry" type="button" onClick={() => { setMenuOpen(false); setChatOpen(true) }}><MessageCircle size={16} />聊天<span aria-hidden="true">›</span></button>
       </>}
     </div>}
     <div className={'xiaoman-character xiaoman-pose-' + pose + (paused ? ' xiaoman-still' : '')} ref={petRef}>
-      <button className="xiaoman-figure" ref={figureRef} type="button" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return } if (!menuOpen) { setMoveMs(0); setPosition(renderedPosition()); setWalking(false); setPose(activity === 'sleeping' ? 'sleep' : 'idle') } else setInteractionOpen(false); setMenuOpen(value => !value) }} aria-label="小满，点击打开快捷菜单，长按拖动" aria-expanded={menuOpen}>
+      <button className="xiaoman-figure" ref={figureRef} type="button" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onDoubleClick={() => { setMenuOpen(false); setInteractionOpen(false); setSettingsOpen(false); setChatOpen(true) }} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return } if (!menuOpen) { setMoveMs(0); setPosition(renderedPosition()); setWalking(false); setPose(activity === 'sleeping' ? 'sleep' : 'idle') } else { setInteractionOpen(false); setSettingsOpen(false) } setMenuOpen(value => !value) }} aria-label="小满，点击打开快捷菜单，双击聊天，长按拖动" aria-expanded={menuOpen}>
         <span className="xiaoman-orb">
           <img className="xiaoman-body" src="/xiaoman/black-ball-body.png" alt="" draggable="false" />
           <span className="xiaoman-eye xiaoman-eye-left"><i className="xiaoman-pupil" /></span>

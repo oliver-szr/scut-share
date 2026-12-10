@@ -11,6 +11,7 @@ from app.models.borrow_request import BorrowRequest  # noqa: F401 -- register me
 from app.models.conversation import Conversation, Message  # noqa: F401 -- register metadata
 from app.models.report import Report, ReportAppeal  # noqa: F401 -- register metadata
 from app.models.gift_request import GiftRequest  # noqa: F401 -- register metadata
+from app.models.xiaoman_usage import XiaomanUsage  # noqa: F401 -- register metadata
 
 config = context.config
 target_metadata = Base.metadata

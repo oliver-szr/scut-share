@@ -9,9 +9,10 @@ from app.db.session import Base
 class Conversation(Base):
     __tablename__ = "conversations"
     __table_args__ = (
-        CheckConstraint("(context_type = 'sale_item' AND borrow_request_id IS NULL) OR (context_type = 'borrow_request' AND borrow_request_id IS NOT NULL)", name="conversation_context"),
+        CheckConstraint("(context_type IN ('sale_item', 'gift_item') AND borrow_request_id IS NULL) OR (context_type = 'borrow_request' AND borrow_request_id IS NOT NULL)", name="conversation_context"),
         CheckConstraint("participant_a_id != participant_b_id", name="conversation_different_users"),
         Index("uq_conversation_sale_pair", "item_id", "participant_a_id", "participant_b_id", unique=True, sqlite_where=text("context_type = 'sale_item'")),
+        Index("uq_conversation_gift_pair", "item_id", "participant_a_id", "participant_b_id", unique=True, sqlite_where=text("context_type = 'gift_item'")),
         Index("uq_conversation_borrow", "borrow_request_id", unique=True, sqlite_where=text("context_type = 'borrow_request'")),
     )
 

@@ -67,6 +67,14 @@ def mine(user: AuthenticatedUser, db: DbSession, role: Literal["owner", "recipie
     return GiftList(gifts=[_serialize(_get(db, gift_id, user.id)) for gift_id in ids], total=total, page=page, page_size=page_size)
 
 
+@router.get("/gifts/pending-count")
+def pending_count(user: AuthenticatedUser, db: DbSession):
+    count = db.scalar(select(func.count()).select_from(GiftRequest).where(
+        GiftRequest.owner_id == user.id, GiftRequest.status == "pending",
+    )) or 0
+    return {"count": count}
+
+
 @router.post("/gifts/{gift_id}/{action}", response_model=GiftResponse, dependencies=trusted_origin)
 def act(gift_id: int, action: Literal["approve", "reject", "cancel", "confirm"], user: AuthenticatedUser, db: DbSession):
     begin_item_write(db)

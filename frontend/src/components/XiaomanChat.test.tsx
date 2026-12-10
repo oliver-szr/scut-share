@@ -6,83 +6,85 @@ import { XiaomanPet } from './XiaomanPet'
 
 const fetchMock = vi.fn<typeof fetch>()
 let loggedIn = true
+let chatReply = '进入我的流通，可以查看借还进度。'
+let remaining = 2
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
 beforeEach(() => {
-  loggedIn = true
-  fetchMock.mockImplementation(async (url, init) => {
+  loggedIn = true; remaining = 2
+  chatReply = '进入我的流通，可以查看借还进度。'
+  fetchMock.mockImplementation(async url => {
     const path = String(url)
     if (path.endsWith('/auth/me')) return loggedIn ? json({ id: 7, nickname: '小满同学', campus: '五山校区', created_at: '2026-10-12T00:00:00Z', student_no_masked: '***1234' }) : json({ detail: '登录已失效' }, 401)
-    if (path.endsWith('/xiaoman/settings') && init?.method === 'PUT') return json({ configured: true, model: 'deepseek-flash' })
-    if (path.endsWith('/xiaoman/settings')) return json({ configured: false, model: 'deepseek-flash' })
-    if (path.endsWith('/xiaoman/settings/test')) return json({ connected: true })
-    if (path.endsWith('/xiaoman/chat')) return json({ reply: '进入我的流通，可以查看借还进度。' })
+    if (path.endsWith('/xiaoman/usage')) return json({ configured: true, used: 2 - remaining, limit: 2, remaining })
+    if (path.endsWith('/xiaoman/chat')) return json({ reply: chatReply, remaining: --remaining })
     throw new Error('Unexpected request: ' + path)
   })
   vi.stubGlobal('fetch', fetchMock)
   window.localStorage.clear()
 })
-
 afterEach(() => { vi.unstubAllGlobals(); fetchMock.mockReset() })
 
 function renderPet() {
   render(<MemoryRouter><AuthProvider><XiaomanPet /></AuthProvider></MemoryRouter>)
   fireEvent.click(screen.getByRole('button', { name: /小满，点击打开/ }))
-  fireEvent.click(screen.getByRole('button', { name: '和小满聊聊' }))
+  fireEvent.click(screen.getByRole('button', { name: '聊天' }))
 }
 
-it('opens chat from Xiaoman, saves the key without displaying it, and sends a product question', async () => {
+it('uses the system service and shows three prompts and remaining uses', async () => {
   renderPet()
-  expect(await screen.findByRole('heading', { name: '小满对话' })).toBeInTheDocument()
-  await screen.findByText('先在设置中填写你的 DeepSeek API Key。')
-  fireEvent.click(screen.getByRole('button', { name: '打开小满设置' }))
-  expect(screen.getByRole('heading', { name: '小满设置' })).toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('DeepSeek API Key'), { target: { value: 'test-deepseek-key-123456' } })
-  fireEvent.click(screen.getByRole('button', { name: '保存设置' }))
-  await screen.findByText('设置已保存，可以开始和小满聊天。')
-  expect(screen.getByLabelText('DeepSeek API Key')).toHaveValue('')
-  fireEvent.click(screen.getByRole('button', { name: '测试连接' }))
-  await screen.findByText('连接成功，小满可以回答了。')
-  fireEvent.click(screen.getByRole('button', { name: '返回小满对话' }))
+  expect(await screen.findByText('今日剩余 2 次')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '给我推荐今天的平台精选好物' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '检查我的物品的发布状态' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '给我介绍如何使用本平台' })).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('问小满'), { target: { value: '我的借还在哪？' } })
   fireEvent.click(screen.getByRole('button', { name: '发送给小满' }))
   await screen.findByText('进入我的流通，可以查看借还进度。')
+  expect(screen.getByText('今日剩余 1 次')).toBeInTheDocument()
   const request = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/xiaoman/chat'))
   expect(JSON.parse(String(request?.[1]?.body))).toEqual({ message: '我的借还在哪？', history: [] })
-  expect(screen.queryByLabelText('小满快捷菜单')).not.toBeInTheDocument()
 })
 
-it('shows a login route instead of sending chat requests for an anonymous visitor', async () => {
+it('shows a login route for an anonymous visitor', async () => {
   loggedIn = false
   renderPet()
-  expect(await screen.findByText('登录后可以连接 DeepSeek，与小满聊天。')).toBeInTheDocument()
+  expect(await screen.findByText('登录后与小满聊天。')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: '前往登录' })).toHaveAttribute('href', '/login')
   expect(screen.getByRole('button', { name: '发送给小满' })).toBeDisabled()
   await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/xiaoman/chat'))).toHaveLength(0))
 })
 
-it('moves and resizes the chat window without losing its controls', async () => {
+it('renders Markdown without raw HTML', async () => {
+  chatReply = '**借还流程**\n\n1. 申请借用\n2. 双方确认\n\n| 状态 | 操作 |\n| --- | --- |\n| 待归还 | 确认归还 |\n\n<img src="https://example.com/x.png" />'
+  renderPet()
+  await screen.findByText('今日剩余 2 次')
+  fireEvent.change(screen.getByLabelText('问小满'), { target: { value: '借还流程？' } })
+  fireEvent.click(screen.getByRole('button', { name: '发送给小满' }))
+  const heading = await screen.findByText('借还流程')
+  expect(heading.tagName).toBe('STRONG')
+  expect(screen.getByText('申请借用').closest('li')).toBeInTheDocument()
+  expect(screen.getByText('待归还').closest('table')).toBeInTheDocument()
+  expect(document.querySelector('.xiaoman-chat-markdown img')).toBeNull()
+})
+
+it('moves and resizes the chat window', async () => {
   renderPet()
   const dialog = await screen.findByRole('dialog')
   const header = dialog.querySelector('.xiaoman-chat-header') as HTMLElement
-  const initialX = parseFloat(dialog.style.left)
-  const initialY = parseFloat(dialog.style.top)
+  const x = parseFloat(dialog.style.left), y = parseFloat(dialog.style.top)
   fireEvent.pointerDown(header, { button: 0, pointerId: 1, clientX: 120, clientY: 100 })
   fireEvent.pointerMove(header, { pointerId: 1, clientX: 180, clientY: 140 })
   fireEvent.pointerUp(header, { pointerId: 1 })
-  expect(parseFloat(dialog.style.left)).toBe(initialX + 60)
-  expect(parseFloat(dialog.style.top)).toBe(initialY + 40)
-
+  expect(parseFloat(dialog.style.left)).toBe(x + 60)
+  expect(parseFloat(dialog.style.top)).toBe(y + 40)
   const handle = screen.getByRole('button', { name: '调整小满对话窗口大小' })
-  const initialWidth = parseFloat(dialog.style.width)
-  const initialHeight = parseFloat(dialog.style.height)
+  const width = parseFloat(dialog.style.width), height = parseFloat(dialog.style.height)
   fireEvent.pointerDown(handle, { button: 0, pointerId: 2, clientX: 500, clientY: 500 })
   fireEvent.pointerMove(handle, { pointerId: 2, clientX: 560, clientY: 550 })
   fireEvent.pointerUp(handle, { pointerId: 2 })
-  expect(parseFloat(dialog.style.width)).toBe(initialWidth + 60)
-  expect(parseFloat(dialog.style.height)).toBe(initialHeight + 50)
-  expect(screen.getByRole('button', { name: '关闭小满对话' })).toBeInTheDocument()
+  expect(parseFloat(dialog.style.width)).toBe(width + 60)
+  expect(parseFloat(dialog.style.height)).toBe(height + 50)
 })
