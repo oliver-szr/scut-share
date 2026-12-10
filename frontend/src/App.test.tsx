@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { TooltipProvider } from './components/ui/tooltip'
 import App from './App'
+
+const styles = readFileSync('src/styles.css', 'utf8')
 
 const fetchMock = vi.fn<typeof fetch>()
 const emptyList = { items: [], total: 0, page: 1, page_size: 12 }
@@ -13,6 +16,10 @@ beforeEach(() => { vi.stubGlobal('fetch', fetchMock); fetchMock.mockImplementati
 afterEach(() => { vi.unstubAllGlobals(); fetchMock.mockReset() })
 
 describe('发现页', () => {
+  it('全局链接颜色重置不会覆盖按钮主题文字', () => {
+    expect(styles).toContain('a:not([data-slot="button"])')
+  })
+
   it('展示三种流通方式并读取真实物品接口', async () => {
     renderHome()
     expect(screen.getByRole('heading', { level: 1, name: '校园集市' })).toBeInTheDocument()
