@@ -4,6 +4,8 @@ import { useLocation } from 'react-router-dom'
 import { MessageCircle, Settings2, Sparkles } from 'lucide-react'
 import { Button } from './ui/button'
 import './xiaoman-pet.css'
+import { XIAOMAN_GUIDE_PIN_EVENT } from './xiaoman-events'
+import type { XiaomanGuidePinDetail } from './xiaoman-events'
 
 const XiaomanChat = lazy(() => import('./XiaomanChat').then(module => ({ default: module.XiaomanChat })))
 
@@ -85,6 +87,7 @@ export function XiaomanPet() {
   const [landingFx, setLandingFx] = useState<{ x: number; y: number; id: number } | null>(null)
   const [facingRight, setFacingRight] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [guidePinned, setGuidePinned] = useState(false)
   const [activity, setActivity] = useState<Activity>('roam')
   const [roamEpoch, setRoamEpoch] = useState(0)
   const [compact, setCompact] = useState(() => window.matchMedia?.('(max-width: 680px)').matches ?? false)
@@ -106,6 +109,9 @@ export function XiaomanPet() {
   const dragStart = useRef<DragStart | null>(null)
   const dragActive = useRef(false)
   const suppressClick = useRef(false)
+  const guideWasHidden = useRef(false)
+  const guideWasPaused = useRef(false)
+  const guideWasActivity = useRef<Activity>('roam')
 
   useEffect(() => { poseRef.current = pose }, [pose])
   useEffect(() => { messageRef.current = message }, [message])
@@ -129,7 +135,7 @@ export function XiaomanPet() {
 
   useEffect(() => {
     const onReaction = (event: Event) => {
-      if (hidden) return
+      if (hidden || guidePinned) return
       const { pose: nextPose, message: nextMessage = '' } = (event as CustomEvent<XiaomanReaction>).detail
       window.clearTimeout(resetTimer.current)
       setRoamEpoch(value => value + 1)
@@ -142,7 +148,67 @@ export function XiaomanPet() {
     }
     window.addEventListener(PET_EVENT, onReaction)
     return () => window.removeEventListener(PET_EVENT, onReaction)
-  }, [hidden, activity, compact])
+  }, [guidePinned, hidden, activity, compact])
+
+  useEffect(() => {
+    const onGuidePin = (event: Event) => {
+      const { active } = (event as CustomEvent<XiaomanGuidePinDetail>).detail
+      if (active) {
+        guideWasHidden.current = hidden
+        guideWasPaused.current = paused
+        guideWasActivity.current = activity
+        setGuidePinned(true)
+        setHidden(false)
+        setPaused(true)
+        setMenuOpen(false)
+        setInteractionOpen(false)
+        setSettingsOpen(false)
+        setDragging(false)
+        setWalking(false)
+        setHopActive(false)
+        setLandingFx(null)
+        setMessage('')
+        setMoveMs(0)
+        setPose('wave')
+        window.clearTimeout(resetTimer.current)
+        resetTimer.current = window.setTimeout(() => setPose('idle'), 2100)
+      } else {
+        setGuidePinned(false)
+        setHidden(guideWasHidden.current)
+        setPaused(guideWasPaused.current)
+        setActivity(guideWasActivity.current)
+        setWalking(false)
+        setHopActive(false)
+        setMoveMs(0)
+        setPose(guideWasActivity.current === 'sleeping' ? 'sleep' : 'idle')
+        walkingSince.current = Date.now()
+      }
+    }
+    window.addEventListener(XIAOMAN_GUIDE_PIN_EVENT, onGuidePin)
+    return () => window.removeEventListener(XIAOMAN_GUIDE_PIN_EVENT, onGuidePin)
+  }, [activity, hidden, paused])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const closeMenus = () => {
+      setMenuOpen(false)
+      setInteractionOpen(false)
+      setSettingsOpen(false)
+    }
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && dockRef.current?.contains(event.target)) return
+      closeMenus()
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeMenus()
+    }
+    document.addEventListener('pointerdown', closeOutside, true)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside, true)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [menuOpen])
 
   useEffect(() => {
     if (hidden || paused || menuOpen || chatOpen || dragging) return
@@ -398,10 +464,41 @@ export function XiaomanPet() {
     if (dragActive.current) { dragActive.current = false; window.clearInterval(liftTimer.current); setDragging(false); setPose('idle') }
   }
 
-  if (hidden) return <button className="xiaoman-restore" type="button" onClick={show} aria-label="唤出小满">唤出小满 ✦</button>
+  const openChat = () => {
+    setMenuOpen(false)
+    setInteractionOpen(false)
+    setSettingsOpen(false)
+    setChatMounted(true)
+    setChatOpen(true)
+  }
+
+  const onClickFigure = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (suppressClick.current) {
+      suppressClick.current = false
+      return
+    }
+    if (event.detail > 1) {
+      setMenuOpen(false)
+      setInteractionOpen(false)
+      setSettingsOpen(false)
+      return
+    }
+    if (!menuOpen) {
+      setMoveMs(0)
+      setPosition(renderedPosition())
+      setWalking(false)
+      setPose(activity === 'sleeping' ? 'sleep' : 'idle')
+    } else {
+      setInteractionOpen(false)
+      setSettingsOpen(false)
+    }
+    setMenuOpen(value => !value)
+  }
+
+  if (hidden && !guidePinned) return <button className="xiaoman-restore" type="button" data-guide="xiaoman" onClick={show} aria-label="唤出小满">唤出小满 ✦</button>
 
   const nearLeft = limits(compact).baseLeft + position.x < 260
-  const dockClass = 'xiaoman-dock' + (nearLeft ? ' xiaoman-near-left' : '') + (walking ? ' xiaoman-walking' : '') + (hopActive ? ' xiaoman-hopping' : '') + (facingRight ? ' xiaoman-facing-right' : '') + (dragging ? ' xiaoman-dragging' : '')
+  const dockClass = 'xiaoman-dock' + (nearLeft ? ' xiaoman-near-left' : '') + (walking ? ' xiaoman-walking' : '') + (hopActive ? ' xiaoman-hopping' : '') + (facingRight ? ' xiaoman-facing-right' : '') + (dragging ? ' xiaoman-dragging' : '') + (guidePinned ? ' xiaoman-guide-pinned' : '')
   const dockStyle = { '--xiaoman-x': position.x + 'px', '--xiaoman-y': position.y + 'px', '--xiaoman-move-ms': moveMs + 'ms' } as CSSProperties
   const isCrying = pose === 'lift' || pose === 'lift2'
   return <>
@@ -415,7 +512,8 @@ export function XiaomanPet() {
         <button type="button" onClick={hide}>暂时收起小满</button>
       </> : interactionOpen ? <>
         <button className="xiaoman-menu-back" type="button" onClick={() => setInteractionOpen(false)}>‹ 返回菜单</button>
-        <strong>和小满互动</strong>
+        <strong>选择指定动作</strong>
+        <p className="xiaoman-menu-description">执行所选动作后，小满会继续自由活动。</p>
         <div className="xiaoman-menu-group" aria-label="选择小满的姿势">
           <button type="button" onClick={() => choosePose('wave')}>晃一晃打招呼</button>
           <button type="button" onClick={() => choosePose('think')}>抬眼思考</button>
@@ -434,7 +532,7 @@ export function XiaomanPet() {
       </>}
     </div>}
     <div className={'xiaoman-character xiaoman-pose-' + pose + (paused ? ' xiaoman-still' : '')} ref={petRef}>
-      <button className="xiaoman-figure" ref={figureRef} type="button" data-guide="xiaoman" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onDoubleClick={() => { setMenuOpen(false); setInteractionOpen(false); setSettingsOpen(false); setChatMounted(true); setChatOpen(true) }} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return } if (!menuOpen) { setMoveMs(0); setPosition(renderedPosition()); setWalking(false); setPose(activity === 'sleeping' ? 'sleep' : 'idle') } else { setInteractionOpen(false); setSettingsOpen(false) } setMenuOpen(value => !value) }} aria-label="小满，点击打开快捷菜单，双击聊天，长按拖动" aria-expanded={menuOpen}>
+      <button className="xiaoman-figure" ref={figureRef} type="button" data-guide="xiaoman" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onDoubleClick={openChat} onClick={onClickFigure} aria-label="小满，单击打开快捷菜单，双击聊天，长按拖动" aria-expanded={menuOpen}>
         <span className="xiaoman-orb">
           <img className="xiaoman-body" src="/xiaoman/black-ball-body.png" alt="" draggable="false" />
           <span className="xiaoman-eye xiaoman-eye-left"><i className="xiaoman-pupil" /></span>

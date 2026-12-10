@@ -30,7 +30,7 @@ afterEach(() => { vi.unstubAllGlobals(); fetchMock.mockReset() })
 
 async function renderPet() {
   render(<MemoryRouter><AuthProvider><XiaomanPet /></AuthProvider></MemoryRouter>)
-  fireEvent.click(screen.getByRole('button', { name: /小满，点击打开/ }))
+  fireEvent.click(screen.getByRole('button', { name: /小满，单击打开/ }))
   fireEvent.click(screen.getByRole('button', { name: '聊天' }))
   await screen.findByRole('dialog', {}, { timeout: 5000 })
 }

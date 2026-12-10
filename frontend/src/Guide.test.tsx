@@ -56,4 +56,17 @@ describe('新用户指引', () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/guide/complete'))).toBe(true))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '新手指引' })).not.toBeInTheDocument())
   })
+
+  it('在最后一步固定小满，结束后恢复自由活动', async () => {
+    const { container } = renderApp()
+    await screen.findByRole('dialog', { name: '新手指引' })
+    for (const title of ['找到需要的物品', '发布你的物品', '查看我的流通', '及时查看消息', '随时问问小满']) {
+      fireEvent.click(screen.getByRole('button', { name: '下一步' }))
+      await screen.findByRole('heading', { name: title }, { timeout: 2000 })
+    }
+
+    expect(container.querySelector('.xiaoman-dock')).toHaveClass('xiaoman-guide-pinned')
+    fireEvent.click(screen.getByRole('button', { name: '开始使用' }))
+    await waitFor(() => expect(container.querySelector('.xiaoman-dock')).not.toHaveClass('xiaoman-guide-pinned'))
+  })
 })

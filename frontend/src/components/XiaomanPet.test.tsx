@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { clampPosition, nextRoamTarget, reactXiaoman, slimeHopPosition, XiaomanPet } from './XiaomanPet'
+import { XIAOMAN_GUIDE_PIN_EVENT } from './xiaoman-events'
+import { AuthProvider } from '../auth/AuthContext'
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -10,13 +12,13 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 function openInteractions() {
-  fireEvent.click(screen.getByRole('button', { name: /小满，点击打开/ }))
+  fireEvent.click(screen.getByRole('button', { name: /小满，单击打开/ }))
   fireEvent.click(screen.getByRole('button', { name: '互动' }))
 }
 
 it('shows only settings, interaction and chat in the main menu', () => {
   render(<MemoryRouter initialEntries={['/items']}><XiaomanPet /></MemoryRouter>)
-  const figure = screen.getByRole('button', { name: /小满，点击打开/ })
+  const figure = screen.getByRole('button', { name: /小满，单击打开/ })
   fireEvent.click(figure)
   expect(screen.getByRole('button', { name: '设置' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '互动' })).toBeInTheDocument()
@@ -25,6 +27,7 @@ it('shows only settings, interaction and chat in the main menu', () => {
   expect(screen.queryByRole('button', { name: '连跳一下' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '原地睡一会儿' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '互动' }))
+  expect(screen.getByText('执行所选动作后，小满会继续自由活动。')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '连跳一下' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '原地睡一会儿' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '‹ 返回菜单' }))
@@ -34,6 +37,59 @@ it('shows only settings, interaction and chat in the main menu', () => {
   expect(screen.queryByLabelText('小满快捷菜单')).not.toBeInTheDocument()
 })
 
+it('closes the side menu from outside, Escape, or a second click', () => {
+  render(<MemoryRouter><XiaomanPet /></MemoryRouter>)
+  const figure = screen.getByRole('button', { name: /小满，单击打开/ })
+
+  fireEvent.click(figure)
+  expect(screen.getByLabelText('小满快捷菜单')).toBeInTheDocument()
+  fireEvent.pointerDown(document.body)
+  expect(screen.queryByLabelText('小满快捷菜单')).not.toBeInTheDocument()
+
+  fireEvent.click(figure)
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(screen.queryByLabelText('小满快捷菜单')).not.toBeInTheDocument()
+
+  fireEvent.click(figure)
+  fireEvent.click(figure)
+  expect(screen.queryByLabelText('小满快捷菜单')).not.toBeInTheDocument()
+})
+
+it('opens chat on double click without leaving the side menu open', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ detail: '未登录' }), {
+    status: 401,
+    headers: { 'Content-Type': 'application/json' },
+  })))
+  render(<MemoryRouter><AuthProvider><XiaomanPet /></AuthProvider></MemoryRouter>)
+  const figure = screen.getByRole('button', { name: /小满，单击打开/ })
+
+  fireEvent.click(figure, { detail: 1 })
+  expect(screen.getByLabelText('小满快捷菜单')).toBeInTheDocument()
+  fireEvent.click(figure, { detail: 2 })
+  fireEvent.doubleClick(figure)
+
+  expect(await screen.findByRole('dialog', { name: '小满对话' }, { timeout: 5000 })).toBeInTheDocument()
+  expect(screen.queryByLabelText('小满快捷菜单')).not.toBeInTheDocument()
+})
+
+it('pins and pauses Xiaoman during the guide, then restores the previous hidden state', () => {
+  window.localStorage.setItem('scut-share-xiaoman-hidden', '1')
+  const { container } = render(<MemoryRouter><XiaomanPet /></MemoryRouter>)
+  expect(screen.getByRole('button', { name: '唤出小满' })).toBeInTheDocument()
+
+  act(() => {
+    window.dispatchEvent(new CustomEvent(XIAOMAN_GUIDE_PIN_EVENT, { detail: { active: true } }))
+  })
+  expect(screen.queryByRole('button', { name: '唤出小满' })).not.toBeInTheDocument()
+  expect(container.querySelector('.xiaoman-dock')).toHaveClass('xiaoman-guide-pinned')
+  expect(container.querySelector('.xiaoman-character')).toHaveClass('xiaoman-still')
+
+  act(() => {
+    window.dispatchEvent(new CustomEvent(XIAOMAN_GUIDE_PIN_EVENT, { detail: { active: false } }))
+  })
+  expect(screen.getByRole('button', { name: '唤出小满' })).toBeInTheDocument()
+})
+
 it('renders the black ball with separate eyes and reacts to completed work', () => {
   const { container } = render(<MemoryRouter><XiaomanPet /></MemoryRouter>)
   expect(container.querySelector('.xiaoman-body')).toHaveAttribute('src', '/xiaoman/black-ball-body.png')
@@ -41,7 +97,7 @@ it('renders the black ball with separate eyes and reacts to completed work', () 
   act(() => reactXiaoman({ pose: 'gift', message: '转赠完成' }))
   expect(screen.getByText('转赠完成')).toBeInTheDocument()
   expect(container.querySelector('.xiaoman-pose-gift .xiaoman-gift')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /小满，点击打开/ }))
+  fireEvent.click(screen.getByRole('button', { name: /小满，单击打开/ }))
   fireEvent.click(screen.getByRole('button', { name: '设置' }))
   fireEvent.click(screen.getByRole('button', { name: '暂时收起小满' }))
   expect(window.localStorage.getItem('scut-share-xiaoman-hidden')).toBe('1')
@@ -229,7 +285,7 @@ it('speaks spontaneously, rests after roaming, then resumes hopping', () => {
 it('cries while dragged, avoids opening the menu, and resumes at a bounded speed', () => {
   vi.useFakeTimers()
   const { container } = render(<MemoryRouter><XiaomanPet /></MemoryRouter>)
-  const figure = screen.getByRole('button', { name: /小满，点击打开/ })
+  const figure = screen.getByRole('button', { name: /小满，单击打开/ })
   fireEvent.pointerDown(figure, { pointerId: 1, button: 0, clientX: 900, clientY: 600 })
   act(() => vi.advanceTimersByTime(260))
   expect(container.querySelector('.xiaoman-tear-left')).toBeInTheDocument()

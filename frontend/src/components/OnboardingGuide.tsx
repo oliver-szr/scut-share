@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthContext'
 import { Button } from './ui/button'
 import { FieldError } from './ui/field'
 import { Spinner } from './ui/spinner'
+import { XIAOMAN_GUIDE_PIN_EVENT } from './xiaoman-events'
 
 const REPLAY_EVENT = 'scut-share:replay-guide'
 const CARD_MARGIN = 16
@@ -129,6 +130,14 @@ export function OnboardingGuide({
       setError(null)
     }
   }, [open])
+
+  useEffect(() => {
+    if (!open || steps[index].target !== 'xiaoman') return
+    window.dispatchEvent(new CustomEvent(XIAOMAN_GUIDE_PIN_EVENT, { detail: { active: true } }))
+    return () => {
+      window.dispatchEvent(new CustomEvent(XIAOMAN_GUIDE_PIN_EVENT, { detail: { active: false } }))
+    }
+  }, [index, open])
 
   async function finish() {
     if (busy) return
