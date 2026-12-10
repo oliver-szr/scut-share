@@ -101,12 +101,14 @@ it('发送文本即刻展示，防重复点击，HTML 仅按文本显示，轮�
 })
 
 it('聊天顶部展示物品价格与真实状态，只在存在业务记录时提供跳转', async () => {
-  vi.mocked(conversationsApi.get).mockResolvedValueOnce({ ...conversation, related_record_exists: true })
+  vi.mocked(conversationsApi.get).mockResolvedValueOnce({
+    ...conversation, related_record_exists: true, trade_record_id: 7, trade_role: 'buyer',
+  })
   renderPage('/messages?conversation=1')
 
   expect(await screen.findByText('二手出售 · ¥12 · 可申请')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /课程相机/ })).toHaveAttribute('href', '/items/1')
-  expect(screen.getByRole('link', { name: '查看流通记录' })).toHaveAttribute('href', '/activity?tab=trades')
+  expect(screen.getByRole('link', { name: '查看流通记录' })).toHaveAttribute('href', '/activity?tab=trades&role=buyer&record=7')
 })
 
 it('Enter 发送，Shift+Enter 保留换行，消息旁提供单条举报菜单', async () => {

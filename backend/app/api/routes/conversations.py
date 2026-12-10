@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
@@ -13,7 +13,8 @@ from app.models.conversation import Conversation, Message
 from app.models.gift_request import GiftRequest
 from app.models.item import Item
 from app.models.trade_intent import TradeIntent
-from app.schemas.conversation import ConversationCreate, ConversationListResponse, ConversationResponse, MessageCreate, MessageListResponse, MessageResponse
+from app.schemas.conversation import ConversationCreate, ConversationListResponse, ConversationRead, ConversationResponse, MessageCreate, MessageListResponse, MessageResponse
+from app.services.conversation_events import add_conversation_event, get_or_create_conversation
 
 router = APIRouter(tags=["conversations"])
 trusted_origin = [Depends(require_trusted_origin)]
@@ -34,26 +35,53 @@ def _get_conversation(db, conversation_id: int, user_id: int) -> Conversation:
     return conversation
 
 
+def _can_send(conversation: Conversation) -> bool:
+    return conversation.borrow_request_id is None or conversation.borrow_chat_opened
+
+
+def _unread(user_id: int):
+    read_through = case(
+        (Conversation.participant_a_id == user_id, Conversation.participant_a_last_read_id),
+        else_=Conversation.participant_b_last_read_id,
+    )
+    return (select(func.count(Message.id))
+            .join(Conversation, Conversation.id == Message.conversation_id)
+            .where(_scope(user_id), Message.sender_id != user_id, Message.id > func.coalesce(read_through, 0)))
+
+
+def _sale_trade_id(db, item_id: int, seller_id: int, buyer_id: int) -> int | None:
+    return db.scalar(select(TradeIntent.id).where(
+        TradeIntent.item_id == item_id, TradeIntent.seller_id == seller_id, TradeIntent.buyer_id == buyer_id,
+    ).order_by(TradeIntent.id.desc()).limit(1))
+
+
 def _serialize(db, conversation: Conversation, user_id: int) -> ConversationResponse:
     other = conversation.participant_b if conversation.participant_a_id == user_id else conversation.participant_a
     last = db.scalar(select(Message).where(Message.conversation_id == conversation.id).order_by(Message.id.desc()).limit(1))
     preview = MessageResponse.model_validate(last) if last is not None else None
-    related_record_exists = conversation.context_type == "borrow_request" or (db.scalar(select(GiftRequest.id).where(
-        GiftRequest.item_id == conversation.item_id,
-        GiftRequest.owner_id == conversation.participant_a_id,
-        GiftRequest.recipient_id == conversation.participant_b_id,
-    ).limit(1)) is not None if conversation.context_type == "gift_item" else db.scalar(
-        select(TradeIntent.id).where(
-            TradeIntent.item_id == conversation.item_id,
-            TradeIntent.seller_id == conversation.participant_a_id,
-            TradeIntent.buyer_id == conversation.participant_b_id,
-        ).limit(1)
-    ) is not None)
+    trade_id = None
+    trade_role = None
+    if conversation.context_type == "sale_item":
+        trade_id = _sale_trade_id(db, conversation.item_id, conversation.participant_a_id, conversation.participant_b_id)
+        if trade_id is not None:
+            trade_role = "seller" if user_id == conversation.participant_a_id else "buyer"
+        related_record_exists = trade_id is not None
+    elif conversation.context_type == "gift_item":
+        related_record_exists = db.scalar(select(GiftRequest.id).where(
+            GiftRequest.item_id == conversation.item_id,
+            GiftRequest.owner_id == conversation.participant_a_id,
+            GiftRequest.recipient_id == conversation.participant_b_id,
+        ).limit(1)) is not None
+    else:
+        related_record_exists = conversation.borrow_request_id is not None
     if preview is not None:
         preview.content = preview.content[:100]
     return ConversationResponse(
         id=conversation.id, context_type=conversation.context_type, item_id=conversation.item_id,
         borrow_request_id=conversation.borrow_request_id, related_record_exists=related_record_exists,
+        trade_record_id=trade_id, trade_role=trade_role,
+        can_send=_can_send(conversation),
+        unread_count=db.scalar(_unread(user_id).where(Conversation.id == conversation.id)) or 0,
         other_user={"id": other.id, "nickname": other.nickname},
         item={
             "id": conversation.item.id,
@@ -96,24 +124,20 @@ def gift_conversation(item_id: int, user: AuthenticatedUser, db: DbSession, payl
         return _serialize(db, existing, user.id)
     if item.mode != ItemMode.GIFT or item.status != ItemStatus.PUBLISHED or item.availability != "available":
         raise HTTPException(status_code=409, detail="当前物品不可新建会话。")
-    now = datetime.now(UTC)
-    conversation = Conversation(context_type="gift_item", item_id=item.id, participant_a_id=item.owner_id, participant_b_id=user.id, created_at=now, updated_at=now)
-    db.add(conversation)
-    try:
-        db.flush()
-        db.add(Message(conversation_id=conversation.id, sender_id=user.id, content=f"想了解这件物品：/items/{item.id}", created_at=now))
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(status_code=409, detail="会话已创建，请刷新后重试。") from None
-    return _serialize(db, _get_conversation(db, conversation.id, user.id), user.id)
+    return _create(db, user.id, context_type="gift_item", item_id=item.id,
+                   participant_a_id=item.owner_id, participant_b_id=user.id, share_item=True)
 
 
-def _create(db, user_id: int, **values) -> ConversationResponse:
-    now = datetime.now(UTC)
-    conversation = Conversation(**values, created_at=now, updated_at=now)
-    db.add(conversation)
+def _create(db, user_id: int, *, context_type: str, item_id: int, participant_a_id: int,
+            participant_b_id: int, borrow_request_id: int | None = None, share_item: bool = False) -> ConversationResponse:
     try:
+        conversation, created = get_or_create_conversation(
+            db, context_type, item_id, participant_a_id, participant_b_id, borrow_request_id,
+        )
+        if created and share_item:
+            add_conversation_event(db, conversation, user_id, "item_shared", "你好，想和你聊聊这件物品。")
+        if borrow_request_id is not None:
+            conversation.borrow_chat_opened = True
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -129,11 +153,14 @@ def sale_conversation(item_id: int, user: AuthenticatedUser, db: DbSession, payl
         raise HTTPException(status_code=404, detail="物品不存在。")
     if item.owner_id == user.id:
         raise HTTPException(status_code=409, detail="不能与自己创建咨询会话。")
-    existing = _sale_pair(db, item_id, item.owner_id, user.id)
-    if existing is not None:
-        return _serialize(db, existing, user.id)
     if item.mode != ItemMode.SALE or item.status != ItemStatus.PUBLISHED or item.availability != "available":
+        existing = _sale_pair(db, item_id, item.owner_id, user.id)
+        if existing is not None:
+            return _serialize(db, existing, user.id)
         raise HTTPException(status_code=409, detail="当前商品不可新建咨询会话；已有会话可从我的消息继续访问。")
+    if _sale_trade_id(db, item.id, item.owner_id, user.id) is None:
+        db.add(TradeIntent(item_id=item.id, buyer_id=user.id, seller_id=item.owner_id,
+                           price_cents_snapshot=item.price_cents, status="communicating"))
     return _create(db, user.id, context_type="sale_item", item_id=item_id, participant_a_id=item.owner_id, participant_b_id=user.id)
 
 
@@ -178,9 +205,28 @@ def my_conversations(user: AuthenticatedUser, db: DbSession, page: int = Query(d
     return ConversationListResponse(conversations=[_serialize(db, conversation, user.id) for conversation in conversations], total=total, page=page, page_size=page_size)
 
 
+@router.get("/conversations/unread-count")
+def unread_count(user: AuthenticatedUser, db: DbSession):
+    return {"count": db.scalar(_unread(user.id)) or 0}
+
+
 @router.get("/conversations/{conversation_id}", response_model=ConversationResponse)
 def conversation_detail(conversation_id: int, user: AuthenticatedUser, db: DbSession) -> ConversationResponse:
     return _serialize(db, _get_conversation(db, conversation_id, user.id), user.id)
+
+
+@router.post("/conversations/{conversation_id}/read", status_code=204, dependencies=trusted_origin)
+def mark_read(conversation_id: int, payload: ConversationRead, user: AuthenticatedUser, db: DbSession):
+    begin_item_write(db)
+    conversation = _get_conversation(db, conversation_id, user.id)
+    message = db.get(Message, payload.through_id)
+    if message is None or message.conversation_id != conversation.id:
+        raise HTTPException(status_code=404, detail="消息不存在或无权访问。")
+    field = ("participant_a_last_read_id" if user.id == conversation.participant_a_id
+             else "participant_b_last_read_id")
+    if payload.through_id > (getattr(conversation, field) or 0):
+        setattr(conversation, field, payload.through_id)
+    db.commit()
 
 
 @router.get("/conversations/{conversation_id}/messages", response_model=MessageListResponse)
@@ -209,6 +255,8 @@ def message_history(conversation_id: int, user: AuthenticatedUser, db: DbSession
 def send_message(conversation_id: int, payload: MessageCreate, user: AuthenticatedUser, db: DbSession) -> MessageResponse:
     begin_item_write(db)
     conversation = _get_conversation(db, conversation_id, user.id)
+    if not _can_send(conversation):
+        raise HTTPException(status_code=409, detail="借用申请需获物主同意后才开放聊天。")
     now = datetime.now(UTC)
     message = Message(conversation_id=conversation.id, sender_id=user.id, content=payload.content, created_at=now)
     db.add(message)

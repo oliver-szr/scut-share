@@ -28,7 +28,7 @@ def action(client, trade_id, name, headers=ORIGIN):
     return client.post(f"/api/trades/{trade_id}/{name}", headers=headers)
 
 
-def test_two_users_complete_sale_with_idempotent_confirmation(actors):
+def test_two_users_complete_reserved_sale_after_simulated_payment(actors):
     seller, buyer, other, item = actors
     created = intent(buyer, item, note="  周五线下交接  ")
     assert created.status_code == 201
@@ -41,22 +41,45 @@ def test_two_users_complete_sale_with_idempotent_confirmation(actors):
     assert action(seller, trade["id"], "accept").json()["status"] == "reserved"
     assert buyer.get(f"/api/items/{item['id']}").json()["availability"] == "reserved"
     assert intent(other, item).status_code == 409
-    first = action(buyer, trade["id"], "confirm").json()
-    assert first["status"] == "reserved" and first["completed_at"] is None
-    assert action(buyer, trade["id"], "confirm").json()["buyer_confirmed_at"] == first["buyer_confirmed_at"]
+    assert action(seller, trade["id"], "ship").status_code == 409
+    assert action(buyer, trade["id"], "pay").json()["status"] == "paid"
     assert action(buyer, trade["id"], "cancel").status_code == 409
     assert action(seller, trade["id"], "cancel").status_code == 409
-    completed = action(seller, trade["id"], "confirm").json()
+    assert action(buyer, trade["id"], "receive").status_code == 409
+    assert action(buyer, trade["id"], "ship").status_code == 403
+    assert action(seller, trade["id"], "ship").json()["status"] == "shipped"
+    assert action(seller, trade["id"], "receive").status_code == 403
+    completed = action(buyer, trade["id"], "receive").json()
     assert completed["status"] == "completed"
-    assert all(completed[field] for field in ("buyer_confirmed_at", "seller_confirmed_at", "completed_at"))
-    assert action(seller, trade["id"], "confirm").json() == completed
-    assert action(buyer, trade["id"], "confirm").json() == completed
+    assert all(completed[field] for field in ("paid_at", "shipped_at", "received_at", "completed_at"))
     assert intent(other, item).status_code == 409
     assert buyer.get(f"/api/items/{item['id']}").json()["availability"] == "sold"
     assert buyer.get("/api/items").json()["items"][0]["availability"] == "sold"
     assert seller.patch(f"/api/items/{item['id']}", headers=ORIGIN, json={"mode": "borrow"}).status_code == 409
     assert seller.delete(f"/api/items/{item['id']}", headers=ORIGIN).status_code == 409
     assert action(seller, trade["id"], "cancel").status_code == 409
+
+
+def test_direct_simulated_payment_is_scoped_and_retry_does_not_send_twice(actors):
+    seller, buyer, other, item = actors
+    path = f"/api/items/{item['id']}/simulated-payment"
+    amount = {"price_cents": item["price_cents"]}
+    assert buyer.post(path, json=amount).status_code == 403
+    assert seller.post(path, headers=ORIGIN, json=amount).status_code == 409
+    assert buyer.post(path, headers=ORIGIN, json={"price_cents": amount["price_cents"] + 1}).status_code == 409
+    competing = intent(other, item).json()
+    payment = buyer.post(path, headers=ORIGIN, json=amount)
+    assert payment.status_code == 200
+    paid = payment.json()
+    assert paid["status"] == "paid" and paid["paid_at"]
+    assert buyer.post(path, headers=ORIGIN, json=amount).json() == paid
+    assert other.post(path, headers=ORIGIN, json=amount).status_code == 409
+    assert other.get(f"/api/trades/mine?record_id={competing['id']}").json()["trades"][0]["status"] == "rejected"
+    assert other.get(f"/api/trades/mine?record_id={paid['id']}").json()["trades"] == []
+    conversations = seller.get("/api/conversations").json()["conversations"]
+    thread = next(row for row in conversations if row["other_user"]["id"] == paid["buyer_id"])
+    history = seller.get(f"/api/conversations/{thread['id']}/messages").json()["messages"]
+    assert [(row["event"], row["record_id"]) for row in history] == [("trade_paid", paid["id"])]
 
 
 def test_invalid_items_and_anonymous_requests(actors, test_app):

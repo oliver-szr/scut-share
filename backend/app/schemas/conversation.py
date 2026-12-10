@@ -27,6 +27,8 @@ class MessageResponse(BaseModel):
     sender_id: int
     content: str
     created_at: datetime
+    event: Literal["item_shared", "trade_requested", "trade_paid", "gift_requested", "borrow_requested"] | None = None
+    record_id: int | None = None
 
     @field_validator("created_at")
     @classmethod
@@ -51,6 +53,10 @@ class ConversationResponse(BaseModel):
     item_id: int
     borrow_request_id: int | None
     related_record_exists: bool
+    trade_record_id: int | None = None
+    trade_role: Literal["buyer", "seller"] | None = None
+    can_send: bool = True
+    unread_count: int = 0
     other_user: PublicOwner
     item: ConversationItemResponse
     last_message: MessageResponse | None
@@ -76,3 +82,8 @@ class ConversationListResponse(BaseModel):
 class MessageListResponse(BaseModel):
     messages: list[MessageResponse]
     has_more: bool
+
+
+class ConversationRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    through_id: int = Field(gt=0, strict=True)

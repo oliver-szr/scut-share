@@ -12,7 +12,8 @@ export type GiftAction = 'approve' | 'reject' | 'cancel' | 'confirm'
 export const GIFT_STATUS = { pending: '待物主处理', approved: '已同意，待交接', rejected: '已拒绝', canceled: '已取消', completed: '转赠完成' }
 export const giftsApi = {
   create: async (id: number, note: string) => await apiClient.post(`/items/${id}/gift-requests`, { note: note.trim() || null }) as Gift,
-  mine: async (role: 'owner' | 'recipient', page: number, signal?: AbortSignal) => await apiClient.get(`/gifts/mine?role=${role}&page=${page}&page_size=20`, signal) as GiftList,
+  mine: async (role: 'owner' | 'recipient', page: number, signal?: AbortSignal, record?: string | null) =>
+    await apiClient.get(`/gifts/mine?role=${role}&page=${record ? 1 : page}&page_size=20${record ? '&record_id=' + encodeURIComponent(record) : ''}`, signal) as GiftList,
   pendingCount: async (signal?: AbortSignal) => await apiClient.get('/gifts/pending-count', signal) as { count: number },
   action: async (id: number, action: GiftAction) => await apiClient.post(`/gifts/${id}/${action}`) as Gift,
 }

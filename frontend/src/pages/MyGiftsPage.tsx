@@ -63,6 +63,7 @@ function giftStep(gift: Gift) {
 
 export function MyGiftsPage({ embedded = false, refreshToken = 0 }: ActivityViewProps) {
   const [params, setParams] = useSearchParams()
+  const record = params.get('record')
   const role: GiftRole = params.get('role') === 'recipient' ? 'recipient' : 'owner'
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
@@ -80,7 +81,8 @@ export function MyGiftsPage({ embedded = false, refreshToken = 0 }: ActivityView
     setLoading(true)
     setError(null)
     setData(null)
-    giftsApi.mine(role, page, controller.signal)
+    const request = record ? giftsApi.mine(role, page, controller.signal, record) : giftsApi.mine(role, page, controller.signal)
+    request
       .then(result => {
         if (!controller.signal.aborted) setData(result)
       })
@@ -91,7 +93,7 @@ export function MyGiftsPage({ embedded = false, refreshToken = 0 }: ActivityView
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [role, page, revision, refreshToken])
+  }, [role, page, revision, refreshToken, record])
 
   useEffect(() => {
     if (!data) return
@@ -105,6 +107,7 @@ export function MyGiftsPage({ embedded = false, refreshToken = 0 }: ActivityView
     const next = new URLSearchParams(params)
     next.set('role', nextRole)
     next.delete('page')
+    next.delete('record')
     setParams(next)
     setPage(1)
     setMessage(null)
@@ -119,7 +122,7 @@ export function MyGiftsPage({ embedded = false, refreshToken = 0 }: ActivityView
     try {
       const updated = await giftsApi.action(gift.id, action)
       if (action === 'approve') {
-        setData(await giftsApi.mine(role, page))
+        setData(await giftsApi.mine(role, page, undefined, record))
       } else {
         setData(current => current && ({
           ...current,
@@ -194,6 +197,7 @@ export function MyGiftsPage({ embedded = false, refreshToken = 0 }: ActivityView
         {data && <span>{role === 'recipient' ? '我申请领取的' : '我赠出的'} · {data.total} 笔</span>}
       </div>
 
+      {record && <Button variant="ghost" onClick={() => setRole(role)}>查看全部转赠记录</Button>}
       {message && <p className="activity-feedback" role="status">{message}</p>}
       {error && (
         <Alert variant="destructive">

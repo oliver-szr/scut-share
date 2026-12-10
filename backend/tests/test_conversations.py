@@ -35,26 +35,50 @@ def borrow_fixture(owner, buyer):
     return item, borrow, f"/api/borrows/{borrow['id']}"
 
 
-def test_sale_consultation_reused_without_trade_and_other_buyers_isolated(actors):
+def test_sale_consultation_starts_trade_and_payment_reuses_same_record(actors):
     owner, buyer, other, item = actors
     created = sale_chat(buyer, item)
     assert created.status_code == 200
     first = created.json()
     assert first["context_type"] == "sale_item" and first["other_user"]["nickname"] == "物主同学"
     assert first["borrow_request_id"] is None and first["last_message"] is None
-    assert first["related_record_exists"] is False
+    assert first["related_record_exists"] is True and first["trade_role"] == "buyer"
+    trade_id = first["trade_record_id"]
+    pending_path = f"/api/trades/mine?record_id={trade_id}"
+    trade = buyer.get(pending_path).json()["trades"][0]
+    assert trade["status"] == "communicating"
+    assert trade["payment_price_cents"] == item["price_cents"]
+    assert owner.get("/api/trades/pending-count").json() == {"count": 0}
+    assert owner.post(f"/api/trades/{trade_id}/accept", headers=ORIGIN).status_code == 409
+    owner_view = owner.get(f"/api/conversations/{first['id']}").json()
+    assert owner_view["trade_role"] == "seller" and owner_view["trade_record_id"] == trade_id
     assert first["item"]["mode"] == "sale" and first["item"]["availability"] == "available"
     assert first["item"]["price_cents"] is not None and first["item"]["status"] == "published"
-    assert sale_chat(buyer, item).json()["id"] == first["id"]
+    again = sale_chat(buyer, item).json()
+    assert (again["id"], again["trade_record_id"]) == (first["id"], trade_id)
     second = sale_chat(other, item).json()
-    assert second["id"] != first["id"]
+    assert second["id"] != first["id"] and second["trade_record_id"] != trade_id
+    assert other.get(pending_path).json()["total"] == 0
     assert send(buyer, first["id"], "买方的私密问题").status_code == 201
     assert other.get(f"/api/conversations/{first['id']}/messages").status_code == 404
     assert buyer.get(f"/api/conversations/{second['id']}/messages").status_code == 404
     assert owner.get("/api/conversations").json()["total"] == 2
     assert buyer.get("/api/conversations").json()["total"] == 1
     assert other.get("/api/conversations").json()["conversations"][0]["last_message"] is None
-    assert buyer.get("/api/trades/mine").json()["total"] == 0
+    assert buyer.get("/api/trades/mine").json()["total"] == 1
+    item_path = f"/api/items/{item['id']}"
+    assert owner.patch(item_path, headers=ORIGIN, json={"price_cents": 2300}).status_code == 200
+    assert buyer.get(pending_path).json()["trades"][0]["payment_price_cents"] == 2300
+    payment_path = item_path + "/simulated-payment"
+    assert buyer.post(payment_path, headers=ORIGIN, json={"price_cents": item["price_cents"]}).status_code == 409
+    payment = buyer.post(payment_path, headers=ORIGIN, json={"price_cents": 2300})
+    assert payment.status_code == 200
+    assert payment.json()["id"] == trade_id and payment.json()["status"] == "paid"
+    assert buyer.get("/api/trades/mine").json()["total"] == 1
+    assert other.get("/api/trades/mine").json()["trades"][0]["payment_price_cents"] is None
+    assert owner.post(f"/api/trades/{trade_id}/ship", headers=ORIGIN).json()["status"] == "shipped"
+    assert buyer.post(f"/api/trades/{trade_id}/receive", headers=ORIGIN).json()["status"] == "completed"
+    assert sale_chat(buyer, item).json()["trade_record_id"] == trade_id
 
 
 def test_sale_creation_eligibility_and_existing_chat_after_withdrawal(actors):
@@ -64,6 +88,7 @@ def test_sale_creation_eligibility_and_existing_chat_after_withdrawal(actors):
     assert sale_chat(buyer, borrow_item).status_code == 409
     chat = sale_chat(buyer, item).json()
     assert owner.delete(f"/api/items/{item['id']}", headers=ORIGIN).status_code == 200
+    assert buyer.get("/api/trades/mine").json()["trades"][0]["payment_price_cents"] is None
     assert sale_chat(other, item).status_code == 409
     assert sale_chat(buyer, item).json()["id"] == chat["id"]
     assert send(owner, chat["id"], "商品已下架，原会话保留").status_code == 201
@@ -72,7 +97,9 @@ def test_sale_creation_eligibility_and_existing_chat_after_withdrawal(actors):
 
 def test_trade_contact_uses_record_participants_and_survives_completion(actors):
     owner, buyer, other, item = actors
+    consultation = sale_chat(buyer, item).json()
     trade = buyer.post(f"/api/items/{item['id']}/trade-intents", headers=ORIGIN, json={}).json()
+    assert trade["id"] == consultation["trade_record_id"] and trade["status"] == "pending"
     path = f"/api/trades/{trade['id']}"
     assert other.post(path + "/conversation", headers=ORIGIN).status_code == 404
     assert owner.post(path + "/accept", headers=ORIGIN).status_code == 200
@@ -85,8 +112,9 @@ def test_trade_contact_uses_record_participants_and_survives_completion(actors):
     assert sale_chat(buyer, item).json()["id"] == chat["id"]
     assert send(buyer, chat["id"], "约好线下交付").status_code == 201
     assert buyer.get("/api/trades/mine").json()["trades"][0]["status"] == "reserved"
-    assert buyer.post(path + "/confirm", headers=ORIGIN).json()["status"] == "reserved"
-    assert owner.post(path + "/confirm", headers=ORIGIN).json()["status"] == "completed"
+    assert buyer.post(path + "/pay", headers=ORIGIN).json()["status"] == "paid"
+    assert owner.post(path + "/ship", headers=ORIGIN).json()["status"] == "shipped"
+    assert buyer.post(path + "/receive", headers=ORIGIN).json()["status"] == "completed"
     assert buyer.get(f"/api/items/{item['id']}").json()["availability"] == "sold"
     assert sale_chat(other, item).status_code == 409
     assert owner.post(path + "/conversation", headers=ORIGIN).json()["id"] == chat["id"]
@@ -96,6 +124,15 @@ def test_trade_contact_uses_record_participants_and_survives_completion(actors):
 def test_borrow_chat_requires_approval_and_preserves_each_cycle(actors):
     owner, buyer, other, _ = actors
     item, borrow, path = borrow_fixture(owner, buyer)
+    notice = owner.get("/api/conversations").json()["conversations"][0]
+    assert notice["can_send"] is False and notice["unread_count"] == 1
+    notification_path = f"/api/conversations/{notice['id']}"
+    history = owner.get(notification_path + "/messages").json()["messages"]
+    assert history[0]["event"] == "borrow_requested" and history[0]["record_id"] == borrow["id"]
+    assert other.post(notification_path + "/read", headers=ORIGIN, json={"through_id": history[0]["id"]}).status_code == 404
+    assert owner.post(notification_path + "/read", headers=ORIGIN, json={"through_id": history[0]["id"]}).status_code == 204
+    assert owner.get("/api/conversations/unread-count").json() == {"count": 0}
+    assert send(owner, notice["id"], "申请尚未批准").status_code == 409
     assert buyer.post(path + "/conversation", headers=ORIGIN).status_code == 409
     assert other.post(path + "/conversation", headers=ORIGIN).status_code == 404
     assert owner.post(path + "/reject", headers=ORIGIN).status_code == 200
@@ -104,6 +141,7 @@ def test_borrow_chat_requires_approval_and_preserves_each_cycle(actors):
     path = f"/api/borrows/{borrow['id']}"
     assert owner.post(path + "/approve", headers=ORIGIN).status_code == 200
     chat = buyer.post(path + "/conversation", headers=ORIGIN).json()
+    assert chat["can_send"] is True
     assert chat["context_type"] == "borrow_request" and chat["borrow_request_id"] == borrow["id"]
     assert owner.post(path + "/conversation", headers=ORIGIN).json()["id"] == chat["id"]
     assert send(owner, chat["id"], "在教学楼交接").status_code == 201

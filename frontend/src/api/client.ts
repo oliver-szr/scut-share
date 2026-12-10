@@ -49,7 +49,7 @@ async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 
 }
 
 export const apiClient = {
-  get: (path: string, signal?: AbortSignal) => request(path, 'GET', undefined, signal),
+  get: (path: string, signal?: AbortSignal, timeoutMs?: number) => request(path, 'GET', undefined, signal, timeoutMs),
   post: (path: string, body?: unknown, signal?: AbortSignal, timeoutMs?: number) => request(path, 'POST', body, signal, timeoutMs),
   put: (path: string, body?: unknown, signal?: AbortSignal) => request(path, 'PUT', body, signal),
   patch: (path: string, body?: unknown, signal?: AbortSignal) => request(path, 'PATCH', body, signal),

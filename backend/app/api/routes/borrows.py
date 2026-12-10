@@ -10,8 +10,10 @@ from app.api.dependencies import AuthenticatedUser, DbSession, require_trusted_o
 from app.core.constants import ItemMode, ItemStatus
 from app.db.session import begin_item_write
 from app.models.borrow_request import BorrowRequest
+from app.models.conversation import Conversation
 from app.models.item import Item
 from app.schemas.borrow import BorrowListResponse, BorrowRequestCreate, BorrowResponse
+from app.services.conversation_events import notify_owner
 
 router = APIRouter(tags=["borrows"])
 trusted_origin = [Depends(require_trusted_origin)]
@@ -81,6 +83,7 @@ def create_request(item_id: int, payload: BorrowRequestCreate, user: Authenticat
     db.add(borrow)
     try:
         db.flush()
+        notify_owner(db, item, user.id, "borrow_requested", borrow.id)
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail="已有有效借用申请，请刷新后重试。") from None
@@ -89,9 +92,12 @@ def create_request(item_id: int, payload: BorrowRequestCreate, user: Authenticat
 
 @router.get("/borrows/mine", response_model=BorrowListResponse)
 def my_borrows(user: AuthenticatedUser, db: DbSession, role: Literal["borrower", "owner"] | None = None,
-               page: int = Query(default=1, ge=1, le=10_000), page_size: int = Query(default=20, ge=1, le=50)) -> BorrowListResponse:
+               page: int = Query(default=1, ge=1, le=10_000), page_size: int = Query(default=20, ge=1, le=50),
+               record_id: int | None = Query(None, gt=0)) -> BorrowListResponse:
     scope = (BorrowRequest.borrower_id == user.id if role == "borrower" else BorrowRequest.owner_id == user.id if role == "owner"
              else or_(BorrowRequest.borrower_id == user.id, BorrowRequest.owner_id == user.id))
+    if record_id is not None:
+        scope = scope & (BorrowRequest.id == record_id)
     total = db.scalar(select(func.count()).select_from(BorrowRequest).where(scope)) or 0
     borrows = db.scalars(select(BorrowRequest).options(*_options()).where(scope)
                          .order_by(BorrowRequest.created_at.desc(), BorrowRequest.id.desc())
@@ -109,6 +115,8 @@ def approve(borrow_id: int, user: AuthenticatedUser, db: DbSession) -> BorrowRes
     if borrow.item.mode != ItemMode.BORROW or borrow.item.status != ItemStatus.PUBLISHED or borrow.item.availability != "available":
         raise HTTPException(status_code=409, detail="物品已不可借，请刷新状态。")
     borrow.status = "approved"
+    db.execute(update(Conversation).where(Conversation.borrow_request_id == borrow.id)
+               .values(borrow_chat_opened=True))
     db.execute(update(BorrowRequest).where(
         BorrowRequest.item_id == borrow.item_id, BorrowRequest.id != borrow.id, BorrowRequest.status == "pending",
     ).values(status="rejected", updated_at=datetime.now(UTC)))

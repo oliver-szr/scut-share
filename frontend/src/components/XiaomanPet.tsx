@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { useLocation } from 'react-router-dom'
 import { MessageCircle, Settings2, Sparkles } from 'lucide-react'
 import { XiaomanChat } from './XiaomanChat'
+import { Button } from './ui/button'
 import './xiaoman-pet.css'
 
 export type XiaomanPose = 'idle' | 'hop' | 'wave' | 'cheer' | 'offer' | 'run' | 'gift' | 'think' | 'lift' | 'lift2' | 'sleepReady' | 'sleep' | 'wake'
@@ -73,6 +74,7 @@ export function XiaomanPet() {
   const [interactionOpen, setInteractionOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
+  const [chatMounted, setChatMounted] = useState(false)
   const [pose, setPose] = useState<XiaomanPose>('idle')
   const [message, setMessage] = useState('')
   const [position, setPosition] = useState<Position>({ x: 0, y: 0 })
@@ -425,13 +427,13 @@ export function XiaomanPet() {
         </div>
       </> : <>
         <strong>小满</strong>
-        <button className="xiaoman-menu-entry" type="button" onClick={() => setSettingsOpen(true)}><Settings2 size={16} />设置<span aria-hidden="true">›</span></button>
-        <button className="xiaoman-menu-entry" type="button" onClick={() => setInteractionOpen(true)}><Sparkles size={16} />互动<span aria-hidden="true">›</span></button>
-        <button className="xiaoman-menu-entry" type="button" onClick={() => { setMenuOpen(false); setChatOpen(true) }}><MessageCircle size={16} />聊天<span aria-hidden="true">›</span></button>
+        <Button className="xiaoman-menu-entry" type="button" variant="ghost" onClick={() => setSettingsOpen(true)}><Settings2 size={16} />设置<span aria-hidden="true">›</span></Button>
+        <Button className="xiaoman-menu-entry" type="button" variant="ghost" onClick={() => setInteractionOpen(true)}><Sparkles size={16} />互动<span aria-hidden="true">›</span></Button>
+        <Button className="xiaoman-menu-entry" type="button" variant="ghost" onClick={() => { setMenuOpen(false); setChatMounted(true); setChatOpen(true) }}><MessageCircle size={16} />聊天<span aria-hidden="true">›</span></Button>
       </>}
     </div>}
     <div className={'xiaoman-character xiaoman-pose-' + pose + (paused ? ' xiaoman-still' : '')} ref={petRef}>
-      <button className="xiaoman-figure" ref={figureRef} type="button" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onDoubleClick={() => { setMenuOpen(false); setInteractionOpen(false); setSettingsOpen(false); setChatOpen(true) }} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return } if (!menuOpen) { setMoveMs(0); setPosition(renderedPosition()); setWalking(false); setPose(activity === 'sleeping' ? 'sleep' : 'idle') } else { setInteractionOpen(false); setSettingsOpen(false) } setMenuOpen(value => !value) }} aria-label="小满，点击打开快捷菜单，双击聊天，长按拖动" aria-expanded={menuOpen}>
+      <button className="xiaoman-figure" ref={figureRef} type="button" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onDoubleClick={() => { setMenuOpen(false); setInteractionOpen(false); setSettingsOpen(false); setChatMounted(true); setChatOpen(true) }} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return } if (!menuOpen) { setMoveMs(0); setPosition(renderedPosition()); setWalking(false); setPose(activity === 'sleeping' ? 'sleep' : 'idle') } else { setInteractionOpen(false); setSettingsOpen(false) } setMenuOpen(value => !value) }} aria-label="小满，点击打开快捷菜单，双击聊天，长按拖动" aria-expanded={menuOpen}>
         <span className="xiaoman-orb">
           <img className="xiaoman-body" src="/xiaoman/black-ball-body.png" alt="" draggable="false" />
           <span className="xiaoman-eye xiaoman-eye-left"><i className="xiaoman-pupil" /></span>
@@ -453,7 +455,7 @@ export function XiaomanPet() {
     <i className="xiaoman-land-puff xiaoman-land-puff-left" />
     <i className="xiaoman-land-puff xiaoman-land-puff-right" />
   </span>}
-  {chatOpen && <XiaomanChat open={chatOpen} onOpenChange={setChatOpen} />}
+  {chatMounted && <XiaomanChat open={chatOpen} onOpenChange={setChatOpen} onClosed={() => setChatMounted(false)} />}
   </>
 }
 

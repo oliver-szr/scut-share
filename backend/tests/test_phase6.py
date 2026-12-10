@@ -62,7 +62,8 @@ def test_gift_conversation_shares_item_once_and_owner_sees_application(actors):
     assert buyer.post(path, headers=ORIGIN).json()["id"] == conversation["id"]
     messages = owner.get(f"/api/conversations/{conversation['id']}/messages").json()["messages"]
     assert len(messages) == 1
-    assert f"/items/{published['id']}" in messages[0]["content"]
+    assert messages[0]["event"] == "item_shared"
+    assert first.json()["item"]["id"] == published["id"]
     assert other.get(f"/api/conversations/{conversation['id']}").status_code == 404
     created = gift(buyer, published)
     assert created.status_code == 201
@@ -71,6 +72,13 @@ def test_gift_conversation_shares_item_once_and_owner_sees_application(actors):
     owner_record = owner.get("/api/gifts/mine?role=owner").json()["gifts"][0]
     assert owner_record["id"] == created.json()["id"]
     assert owner.get(f"/api/conversations/{conversation['id']}").json()["related_record_exists"] is True
+    history = owner.get(f"/api/conversations/{conversation['id']}/messages").json()["messages"]
+    assert history[-1]["event"] == "gift_requested"
+    assert history[-1]["record_id"] == owner_record["id"]
+    assert owner.get("/api/conversations/unread-count").json() == {"count": 2}
+    assert buyer.get("/api/conversations/unread-count").json() == {"count": 0}
+    assert owner.get(f"/api/gifts/mine?role=owner&record_id={owner_record['id']}").json()["total"] == 1
+    assert other.get(f"/api/gifts/mine?role=owner&record_id={owner_record['id']}").json()["total"] == 0
 
 
 def test_ai_price_reference_selects_only_existing_similar_items(actors, test_app, monkeypatch):
@@ -91,6 +99,29 @@ def test_ai_price_reference_selects_only_existing_similar_items(actors, test_app
     assert {row["id"] for row in response.json()["items"]} == {similar["id"], unrelated["id"]}
     assert "相机套装" in captured["messages"][1]["content"]
     assert all(row["id"] != 999999 for row in response.json()["items"])
+
+
+def test_price_reference_keeps_public_sample_image_when_ai_fails(actors, test_app, monkeypatch):
+    from test_items import png_file
+
+    owner, buyer, _ = actors
+    target = item(owner, title="机械键盘目标")
+    candidate = item(owner, title="机械键盘示例")
+    upload = owner.post(f"/api/items/{candidate['id']}/images", headers=ORIGIN,
+                        files={"file": ("keyboard.png", png_file(), "image/png")})
+    assert upload.status_code == 200
+    test_app.state.settings.deepseek_api_key = SecretStr("test-system-key")
+
+    async def unavailable(*args, **kwargs):
+        raise TimeoutError
+
+    monkeypatch.setattr(prices, "complete_chat", unavailable)
+    result = buyer.get(f"/api/items/{target['id']}/price-reference").json()
+    assert result["sample_count"] == 1 and result["min_price_cents"] is None
+    sample = result["items"][0]
+    assert sample["id"] == candidate["id"]
+    assert sample["title"] == candidate["title"] and sample["price_cents"] == candidate["price_cents"]
+    assert buyer.get(sample["image_url"]).status_code == 200
 
 
 def act(actor, gift_id, action):

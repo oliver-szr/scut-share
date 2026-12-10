@@ -43,6 +43,8 @@ const pendingTrade: Trade = {
   price_cents_snapshot: 1200,
   note: '周五下午在图书馆门口交接',
   status: 'pending',
+  fee_cents_snapshot: null, paid_at: null, shipped_at: null, received_at: null,
+  after_sale_reason: null, after_sale_status: null, after_sale_requested_at: null, after_sale_resolved_at: null, refunded_at: null,
   buyer_confirmed_at: null,
   seller_confirmed_at: null,
   completed_at: null,
@@ -169,7 +171,7 @@ describe('我的流通工作台', () => {
 
     const first = await screen.findByRole('article', { name: '交易 7' })
     const second = screen.getByRole('article', { name: '交易 8' })
-    expect(within(first).getByText('购买意向 → 物品预留 → 双方确认 → 已成交')).toBeInTheDocument()
+    expect(within(first).getByText('沟通 → 待发货 → 已发货 → 已收货')).toBeInTheDocument()
     expect(within(first).getByText('购买备注：周五下午在图书馆门口交接')).toBeInTheDocument()
     expect(within(second).queryByText('购买备注：周六交接')).not.toBeInTheDocument()
   })
@@ -198,7 +200,7 @@ describe('二手交易状态与操作', () => {
     const first = await screen.findByRole('article', { name: '交易 7' })
     const second = screen.getByRole('article', { name: '交易 8' })
     fireEvent.click(within(first).getByRole('button', { name: '接受申请' }))
-    await waitFor(() => expect(within(screen.getByRole('article', { name: '交易 7' })).getByText('已预留')).toBeInTheDocument())
+    await waitFor(() => expect(within(screen.getByRole('article', { name: '交易 7' })).getByText('待支付')).toBeInTheDocument())
 
     fireEvent.click(within(second).getByRole('button', { name: '拒绝申请' }))
     expect(await screen.findByRole('alertdialog')).toHaveTextContent('拒绝这次购买申请？')
@@ -206,37 +208,26 @@ describe('二手交易状态与操作', () => {
     await waitFor(() => expect(within(screen.getByRole('article', { name: '交易 8' })).getByText('已拒绝')).toBeInTheDocument())
   })
 
-  it('单方确认后显示等待对方并隐藏取消；双方确认后显示成交时间', async () => {
-    let trade: Trade = { ...pendingTrade, status: 'reserved' }
+  it('待发货时只有卖家可发货，已发货时买家可确认收货', async () => {
+    let trade: Trade = { ...pendingTrade, status: 'paid', paid_at: timestamp }
     fetchMock.mockImplementation(async url => {
       const parsed = new URL(String(url))
       if (parsed.pathname.endsWith('/auth/me')) return json(currentUser)
       if (parsed.pathname === '/api/trades/mine') return json(listing([trade]))
-      if (parsed.pathname.endsWith('/confirm')) {
-        trade = { ...trade, buyer_confirmed_at: timestamp }
-        return json(trade)
-      }
-      return json({})
+      if (parsed.pathname.endsWith('/ship')) trade = { ...trade, status: 'shipped', shipped_at: timestamp }
+      if (parsed.pathname.endsWith('/receive')) trade = { ...trade, status: 'completed', received_at: timestamp, completed_at: timestamp }
+      return json(trade)
     })
-    const { unmount } = renderWorkbench('/activity?tab=trades&role=buyer')
-
-    fireEvent.click(await screen.findByRole('button', { name: '确认交易完成' }))
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent('确认交易完成？')
-    fireEvent.click(screen.getByRole('button', { name: '确认成交' }))
-    expect(await screen.findByText('你已确认，等待卖家确认')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '取消预留' })).not.toBeInTheDocument()
-
+    const { unmount } = renderWorkbench('/activity?tab=trades&role=seller')
+    fireEvent.click(await screen.findByRole('button', { name: '发货' }))
+    fireEvent.click(await screen.findByRole('button', { name: '确认发货' }))
+    expect(await screen.findByText('已确认发货。')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '收货' })).not.toBeInTheDocument()
     unmount()
-    trade = {
-      ...trade,
-      status: 'completed',
-      seller_confirmed_at: timestamp,
-      completed_at: timestamp,
-    }
     renderWorkbench('/activity?tab=trades&role=buyer')
-    expect(await screen.findByText('已成交')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '联系对方' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '查看进度' }))
+    fireEvent.click(await screen.findByRole('button', { name: '收货' }))
+    fireEvent.click(await screen.findByRole('button', { name: '确认收货' }))
+    expect(await screen.findByText('已确认收货。')).toBeInTheDocument()
     expect(screen.getByText(/成交时间：/)).toBeInTheDocument()
   })
 })
