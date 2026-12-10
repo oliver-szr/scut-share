@@ -10,6 +10,7 @@ from app.api.routes.reports import router as reports_router
 from app.api.routes.gifts import router as gifts_router
 from app.api.routes.prices import router as prices_router
 from app.api.routes.xiaoman import router as xiaoman_router
+from app.api.routes.guide import router as guide_router
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(health_router)
@@ -22,3 +23,4 @@ api_router.include_router(reports_router)
 api_router.include_router(gifts_router)
 api_router.include_router(prices_router)
 api_router.include_router(xiaoman_router)
+api_router.include_router(guide_router)

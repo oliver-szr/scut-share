@@ -11,7 +11,7 @@ const entries = [
 ] as const
 
 export function StorefrontHero1({ activeMode, onModeChange }: { activeMode: string; onModeChange: (mode: string) => void }) {
-  return <section className="market-showcase" aria-label="流通方式">
+  return <section className="market-showcase" aria-label="流通方式" data-guide="modes">
     {entries.map((entry, index) => <motion.div key={entry.mode} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24, delay: index * .04 }} whileHover="hover" whileTap={{ scale: .99 }}>
       <Card className={`market-showcase-card ${entry.className} ${activeMode === entry.mode ? 'is-active' : ''}`}>
         <CardContent className="showcase-content"><motion.img src={entry.image} alt="" className="market-showcase-photo" variants={{ hover: { scale: 1.03, x: 4, y: -3 } }} transition={{ duration: .24 }} /><div className="showcase-copy"><CardTitle>{entry.title}</CardTitle><Button nativeButton={false} render={<span />} variant="secondary" className="showcase-action">{entry.action}<ArrowUpRight size={16} /></Button></div>{activeMode === entry.mode && <CheckCircle2 className="showcase-selected" size={20} />}</CardContent>

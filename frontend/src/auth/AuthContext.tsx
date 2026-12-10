@@ -13,6 +13,7 @@ interface AuthContextValue {
   login: (payload: LoginInput) => Promise<void>
   logout: () => Promise<void>
   refresh: () => Promise<void>
+  markGuideCompleted: () => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -70,7 +71,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: 'anonymous', user: null, message: null })
   }
 
-  return <AuthContext.Provider value={{ state, login, logout, refresh }}>{children}</AuthContext.Provider>
+  const markGuideCompleted = () => {
+    setState(previous => previous.status === 'authenticated'
+      ? { ...previous, user: { ...previous.user, guide_completed: true } }
+      : previous)
+  }
+
+  return <AuthContext.Provider value={{ state, login, logout, refresh, markGuideCompleted }}>{children}</AuthContext.Provider>
 }
 
 export function useAuth(): AuthContextValue {

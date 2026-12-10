@@ -10,6 +10,7 @@ export interface CurrentUser {
   created_at: string
   student_no_masked: string
   is_admin?: boolean
+  guide_completed?: boolean
 }
 
 export interface RegistrationInput {
@@ -37,6 +38,7 @@ function parseCurrentUser(data: unknown): CurrentUser {
     id: data.id, nickname: data.nickname, campus: data.campus as Campus,
     created_at: data.created_at, student_no_masked: data.student_no_masked,
     is_admin: 'is_admin' in data && data.is_admin === true,
+    guide_completed: 'guide_completed' in data ? data.guide_completed === true : true,
   }
 }
 

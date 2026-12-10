@@ -20,6 +20,7 @@ def private_user(user: User) -> CurrentUser:
         **PublicUser.model_validate(user).model_dump(),
         student_no_masked=mask_student_no(user.student_no),
         is_admin=user.is_admin,
+        guide_completed=user.guide_completed_at is not None,
     )
 
 

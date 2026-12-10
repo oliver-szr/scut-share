@@ -17,7 +17,7 @@ def test_migration_initializes_fresh_database_and_matches_models(tmp_path):
             config.attributes["connection"] = connection
             command.upgrade(config, "head")
             assert set(inspect(connection).get_table_names()) == {"users", "auth_sessions", "items", "item_images", "trade_intents", "borrow_requests", "conversations", "messages", "reports", "report_appeals", "gift_requests", "xiaoman_usage", "alembic_version"}
-            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261210_11"
+            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261210_12"
             assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
             connection.commit()
             command.upgrade(config, "head")  # Applying head twice does not recreate data.
@@ -67,6 +67,9 @@ def test_upgrade_head_keeps_existing_user_data(tmp_path):
                 "SELECT participant_a_last_read_id, participant_b_last_read_id FROM conversations WHERE id=1"
             )).one() == (message_id, message_id)
             assert connection.execute(text("SELECT is_admin FROM users WHERE id=1")).scalar_one() == 0
+            assert connection.execute(text(
+                "SELECT guide_completed_at IS NOT NULL FROM users WHERE id=1"
+            )).scalar_one() == 1
             assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
     finally:
         engine.dispose()

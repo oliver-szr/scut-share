@@ -11,6 +11,7 @@ import { LayoutGroup } from 'motion/react'
 import { FileQuestion } from 'lucide-react'
 import { SiteHeader } from './components/SiteHeader'
 import { XiaomanPet } from './components/XiaomanPet'
+import { GuideRoot } from './components/OnboardingGuide'
 import { buttonVariants } from './components/ui/button'
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from './components/ui/empty'
 import { Toaster } from './components/ui/sonner'
@@ -64,6 +65,7 @@ export default function AppRoutes() {
   return (
     <AuthProvider><AnimateUIProvider tempo={0.85}><TooltipProvider><LayoutGroup>
       <XiaomanPet />
+      <GuideRoot />
       <Suspense fallback={<RouteLoading />}>
         <Routes location={location}>
           <Route path="/" element={<App />} />

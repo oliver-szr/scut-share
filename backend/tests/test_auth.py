@@ -138,7 +138,9 @@ def test_private_info_contains_only_masked_student_no(client, test_app):
     login(client)
     response = client.get("/api/auth/me")
     assert response.status_code == 200
-    assert set(response.json()) == {"id", "nickname", "campus", "created_at", "student_no_masked", "is_admin"}
+    assert set(response.json()) == {
+        "id", "nickname", "campus", "created_at", "student_no_masked", "is_admin", "guide_completed",
+    }
     assert response.json()["student_no_masked"] == "*********_001"
     assert "TEST_2026_001" not in response.text
     assert PASSWORD not in response.text and "$argon2" not in response.text

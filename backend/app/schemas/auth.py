@@ -49,3 +49,4 @@ class PublicUser(BaseModel):
 class CurrentUser(PublicUser):
     student_no_masked: str
     is_admin: bool = False
+    guide_completed: bool = False

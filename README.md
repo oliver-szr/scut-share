@@ -130,7 +130,7 @@ $ProjectPython = Join-Path $env:USERPROFILE 'anaconda3\envs\scut_share_env\pytho
 & $ProjectPython -m alembic check
 ```
 
-当前 head 为 `20261012_07`。Phase 6 的 `20261012_06` 增加管理员字段及 reports/report_appeals，`20261012_07` 扩展 gift 模式并增加 gift_requests。SQLite 物品表约束通过迁移专用连接在事务中重建，避免外键级联删除，并检查迁移后外键完整性；API 连接继续启用外键。保留已有账号、物品、图片、交易、借还、会话及消息数据。重复升级到 head 保留数据。已有数据时先停止服务并备份 SQLite 文件；不要将 `downgrade base` 当作日常启动命令，它会删除表及数据。本次开发只迁移隔离验收库；启动现有开发库前需自行执行上述 upgrade 命令。
+当前 head 为 `20261210_12`。迁移覆盖举报、转赠、系统 AI 额度、会话通知、二手交易阶段和新用户引导完成状态。SQLite 物品表约束通过迁移专用连接在事务中重建，避免外键级联删除，并检查迁移后外键完整性；API 连接继续启用外键。保留已有账号、物品、图片、交易、借还、会话及消息数据。重复升级到 head 保留数据。已有数据时先停止服务并备份 SQLite 文件；不要将 `downgrade base` 当作日常启动命令，它会删除表及数据。
 
 迁移复用集中数据库路径和 Engine 创建函数。应用启动只执行 SELECT 1，退出释放连接；健康接口表示应用可响应，不持续监控数据库或证明业务可用。
 
@@ -203,6 +203,8 @@ User 保存内部 id、nickname、student_no、password_hash、campus、is_admin
 | POST `/api/auth/login` | 验证凭证、设置会话 Cookie | 200 基本信息与脱敏学号；错误凭证 401 |
 | POST `/api/auth/logout` | 撤销当前会话、清除 Cookie | 204 无正文，可重复调用 |
 | GET `/api/auth/me` | 从当前会话确定用户，忽略外部用户 id | 200 当前用户信息；匿名或过期 401 |
+| GET `/api/guide/status` | 读取当前账号是否完成首次指引 | 200 completed 布尔值 |
+| POST `/api/guide/complete` | 记录当前账号已看完或跳过一次首次指引 | 200 completed=true；缺少可信 Origin 403 |
 
 基本用户响应为 id、nickname、campus、created_at；登录和 me 额外含 student_no_masked 和只读 is_admin；注册响应不含管理员角色。不返回完整学号、密码哈希或会话令牌。
 

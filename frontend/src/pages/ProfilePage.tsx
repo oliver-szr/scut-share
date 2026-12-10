@@ -15,6 +15,7 @@ import { FieldError } from '../components/ui/field'
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from '../components/ui/item'
 import { Separator } from '../components/ui/separator'
 import { Spinner } from '../components/ui/spinner'
+import { openOnboardingGuide } from '../components/OnboardingGuide'
 
 const profileLinks = [
   { path: '/activity', label: '我的流通', icon: LayoutDashboard },
@@ -78,6 +79,7 @@ export function ProfilePage() {
                 </Item>
               ))}
             </nav>
+            <Button variant="outline" onClick={openOnboardingGuide}>重新查看新手指引</Button>
           </CardContent>
           <CardFooter>
             <Button variant="outline" onClick={() => { setError(null); setConfirmOpen(true) }}><LogOut size={16} />退出登录</Button>

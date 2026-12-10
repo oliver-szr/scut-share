@@ -954,6 +954,7 @@ body{background:#ffffff;color:#212121}.page-width{width:min(1440px,calc(100% - 6
 .profile-v3-link { width: 100%; min-height: 50px; color: var(--foreground); font-size: 15px; }
 .profile-v3-link [data-slot=item-title] { font-size: 15px; }
 .profile-v3-link:hover { background: var(--muted); }
+.profile-v3-card [data-slot=card-content] > [data-slot=button] { margin-top: 18px; }
 .auth-session-error { max-width: 30rem; }
 .not-found-page { display: grid; min-height: 60dvh; place-items: center; padding-block: 36px; }
 .not-found-page h1 { font-size: 28px; line-height: 1.25; font-weight: 700; }
@@ -1141,5 +1142,95 @@ html { scrollbar-gutter: stable; }
     min-width: 0;
     height: 8px;
     margin: 0;
+  }
+}
+
+/* First-login guide */
+.guide-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: auto;
+}
+.guide-dim {
+  position: absolute;
+  inset: 0;
+  background: #11111173;
+}
+.guide-spotlight {
+  position: fixed;
+  z-index: 1;
+  border: 2px solid #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 0 0 9999px #11111173, 0 0 0 4px #ffffff29;
+  pointer-events: none;
+}
+.guide-card {
+  position: fixed;
+  z-index: 2;
+  width: min(370px, calc(100vw - 32px));
+  padding: 18px;
+  border: 1px solid #dedede;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #222222;
+  box-shadow: 0 18px 50px #1111112e;
+}
+.guide-card:focus {
+  outline: none;
+}
+.guide-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  color: #777777;
+  font-size: 12px;
+}
+.guide-card h2 {
+  margin: 8px 0 0;
+  font-size: 20px;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+}
+.guide-card p {
+  margin: 8px 0 0;
+  color: #626262;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.guide-card [data-slot=field-error] {
+  margin-top: 10px;
+}
+.guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #ececec;
+}
+.guide-actions>div {
+  display: flex;
+  gap: 7px;
+}
+.guide-actions [data-slot=button] {
+  height: 34px;
+}
+@media (max-width: 680px) {
+  .guide-card {
+    left: 12px !important;
+    right: 12px;
+    top: auto !important;
+    bottom: 16px;
+    width: auto;
+  }
+  .guide-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .guide-actions>div {
+    justify-content: flex-end;
   }
 }

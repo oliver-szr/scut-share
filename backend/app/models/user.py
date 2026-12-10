@@ -21,6 +21,7 @@ class User(Base):
         native_enum=False, create_constraint=True, name="user_campus",
     ))
     created_at: Mapped[datetime] = mapped_column(server_default=func.current_timestamp())
+    guide_completed_at: Mapped[datetime | None] = mapped_column(default=None)
     updated_at: Mapped[datetime] = mapped_column(
         server_default=func.current_timestamp(), onupdate=lambda: datetime.now(UTC),
     )
