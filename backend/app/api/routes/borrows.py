@@ -2,13 +2,14 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from app.api.dependencies import AuthenticatedUser, DbSession, require_trusted_origin
 from app.core.constants import ItemMode, ItemStatus
 from app.db.session import begin_item_write
+from app.models.borrow_event import BorrowEvent
 from app.models.borrow_request import BorrowRequest
 from app.models.item import Item
 from app.schemas.borrow import BorrowListResponse, BorrowRequestCreate, BorrowResponse
@@ -18,7 +19,19 @@ trusted_origin = [Depends(require_trusted_origin)]
 
 
 def _options():
-    return (selectinload(BorrowRequest.item).selectinload(Item.images), selectinload(BorrowRequest.owner), selectinload(BorrowRequest.borrower))
+    return (
+        selectinload(BorrowRequest.item).selectinload(Item.images),
+        selectinload(BorrowRequest.owner),
+        selectinload(BorrowRequest.borrower),
+        selectinload(BorrowRequest.events).selectinload(BorrowEvent.actor),
+    )
+
+
+def _record_event(db, borrow: BorrowRequest, actor_id: int, action: str, from_status: str | None, to_status: str) -> None:
+    db.add(BorrowEvent(
+        borrow_id=borrow.id, actor_id=actor_id, action=action,
+        from_status=from_status, to_status=to_status,
+    ))
 
 
 def _serialize(borrow: BorrowRequest) -> BorrowResponse:
@@ -34,6 +47,14 @@ def _serialize(borrow: BorrowRequest) -> BorrowResponse:
         ]},
         owner={"id": borrow.owner.id, "nickname": borrow.owner.nickname},
         borrower={"id": borrow.borrower.id, "nickname": borrow.borrower.nickname},
+        events=[{
+            "id": event.id,
+            "action": event.action,
+            "from_status": event.from_status,
+            "to_status": event.to_status,
+            "created_at": event.created_at,
+            "actor": {"id": event.actor.id, "nickname": event.actor.nickname},
+        } for event in borrow.events],
     )
 
 
@@ -84,6 +105,7 @@ def create_request(item_id: int, payload: BorrowRequestCreate, user: Authenticat
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail="已有有效借用申请，请刷新后重试。") from None
+    _record_event(db, borrow, user.id, "requested", None, "pending")
     return _commit(db, borrow.id, user.id)
 
 
@@ -109,9 +131,14 @@ def approve(borrow_id: int, user: AuthenticatedUser, db: DbSession) -> BorrowRes
     if borrow.item.mode != ItemMode.BORROW or borrow.item.status != ItemStatus.PUBLISHED or borrow.item.availability != "available":
         raise HTTPException(status_code=409, detail="物品已不可借，请刷新状态。")
     borrow.status = "approved"
-    db.execute(update(BorrowRequest).where(
+    _record_event(db, borrow, user.id, "approved", "pending", "approved")
+    now = datetime.now(UTC)
+    others = db.scalars(select(BorrowRequest).where(
         BorrowRequest.item_id == borrow.item_id, BorrowRequest.id != borrow.id, BorrowRequest.status == "pending",
-    ).values(status="rejected", updated_at=datetime.now(UTC)))
+    )).all()
+    for other in others:
+        other.status, other.updated_at = "rejected", now
+        _record_event(db, other, user.id, "auto_rejected", "pending", "rejected")
     return _commit(db, borrow.id, user.id)
 
 
@@ -123,6 +150,7 @@ def reject(borrow_id: int, user: AuthenticatedUser, db: DbSession) -> BorrowResp
         raise HTTPException(status_code=403, detail="只有物主可以拒绝借用。")
     _require_pending(borrow)
     borrow.status = "rejected"
+    _record_event(db, borrow, user.id, "rejected", "pending", "rejected")
     return _commit(db, borrow.id, user.id)
 
 
@@ -138,7 +166,10 @@ def cancel(borrow_id: int, user: AuthenticatedUser, db: DbSession) -> BorrowResp
             raise HTTPException(status_code=409, detail="已有一方确认交接，不能单方面取消，请双方联系解决。可在借还记录提交举报请求人工处理。")
     elif borrow.status != "canceled":
         raise HTTPException(status_code=409, detail="当前借用状态不能取消，请完成双方归还确认。")
-    borrow.status = "canceled"
+    if borrow.status != "canceled":
+        previous = borrow.status
+        borrow.status = "canceled"
+        _record_event(db, borrow, user.id, "canceled", previous, "canceled")
     return _commit(db, borrow.id, user.id)
 
 
@@ -153,8 +184,10 @@ def confirm_handover(borrow_id: int, user: AuthenticatedUser, db: DbSession) -> 
         field = "owner_handover_confirmed_at" if borrow.owner_id == user.id else "borrower_handover_confirmed_at"
         if getattr(borrow, field) is None:
             setattr(borrow, field, now)
+            _record_event(db, borrow, user.id, "handover_confirmed", "approved", "approved")
         if borrow.owner_handover_confirmed_at is not None and borrow.borrower_handover_confirmed_at is not None:
             borrow.status, borrow.borrowed_at = "borrowed", now
+            _record_event(db, borrow, user.id, "borrowed", "approved", "borrowed")
     return _commit(db, borrow.id, user.id)
 
 
@@ -169,8 +202,12 @@ def confirm_return(borrow_id: int, user: AuthenticatedUser, db: DbSession) -> Bo
         field = "owner_return_confirmed_at" if borrow.owner_id == user.id else "borrower_return_confirmed_at"
         if getattr(borrow, field) is None:
             setattr(borrow, field, now)
-        if borrow.owner_return_confirmed_at is not None and borrow.borrower_return_confirmed_at is not None:
-            borrow.status, borrow.completed_at = "completed", now
-        else:
-            borrow.status = "return_pending"
+            previous = borrow.status
+            if borrow.owner_return_confirmed_at is not None and borrow.borrower_return_confirmed_at is not None:
+                borrow.status, borrow.completed_at = "completed", now
+            else:
+                borrow.status = "return_pending"
+            _record_event(db, borrow, user.id, "return_confirmed", previous, borrow.status)
+            if borrow.status == "completed":
+                _record_event(db, borrow, user.id, "completed", previous, "completed")
     return _commit(db, borrow.id, user.id)

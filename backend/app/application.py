@@ -26,7 +26,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             engine.dispose()
 
-    application = FastAPI(title="华园易享 API", version="0.6.0", lifespan=lifespan)
+    application = FastAPI(title="华园易享 API", version="0.8.0", lifespan=lifespan)
     application.state.settings = config
     application.state.engine = engine
     application.state.session_factory = create_session_factory(engine)
@@ -34,7 +34,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=config.cors_origins,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Accept", "Content-Type"],
     )
     application.include_router(api_router)

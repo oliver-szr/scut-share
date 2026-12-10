@@ -44,6 +44,20 @@ class BorrowItemResponse(BaseModel):
     images: list[ItemImageResponse]
 
 
+class BorrowEventResponse(BaseModel):
+    id: int
+    action: str
+    from_status: BorrowStatus | None
+    to_status: BorrowStatus
+    created_at: datetime
+    actor: PublicOwner
+
+    @field_validator("created_at")
+    @classmethod
+    def utc_timestamp(cls, value):
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
 class BorrowResponse(BaseModel):
     id: int
     item_id: int
@@ -64,6 +78,7 @@ class BorrowResponse(BaseModel):
     item: BorrowItemResponse
     owner: PublicOwner
     borrower: PublicOwner
+    events: list[BorrowEventResponse]
 
     @field_validator("requested_start_at", "expected_return_at", "owner_handover_confirmed_at", "borrower_handover_confirmed_at",
                      "owner_return_confirmed_at", "borrower_return_confirmed_at", "created_at", "updated_at", "borrowed_at", "completed_at")

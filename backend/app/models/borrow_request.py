@@ -38,3 +38,4 @@ class BorrowRequest(Base):
     item = relationship("Item")
     owner = relationship("User", foreign_keys=[owner_id])
     borrower = relationship("User", foreign_keys=[borrower_id])
+    events = relationship("BorrowEvent", back_populates="borrow", order_by="BorrowEvent.id")

@@ -7,9 +7,6 @@ import { imageUrl } from '../api/items'
 import { useAuth } from '../auth/AuthContext'
 import { SiteHeader } from '../components/SiteHeader'
 import { ReportButton } from '../components/ReportButton'
-import { InfoHint } from '../components/InfoHint'
-import { Button } from '../components/ui/button'
-import { Textarea } from '../components/ui/textarea'
 
 function mergeMessages(current: Message[], incoming: Message[]): Message[] {
   const rows = new Map(current.map(message => [message.id, message]))
@@ -140,7 +137,7 @@ export function MessagesPage() {
 
   const active = conversation?.id === selectedId ? conversation : null
   return <div className="min-h-screen"><SiteHeader /><main className="page-width messages-page">
-    <div className="items-heading"><div><p className="eyebrow">MESSAGES</p><h1>我的消息</h1><InfoHint text="围绕物品自主沟通，交易与借还仍需在对应记录中确认。" /></div></div>
+    <div className="items-heading"><div><p className="eyebrow">MESSAGES</p><h1>我的消息</h1><p>围绕物品自主沟通，交易与借还仍需在对应记录中确认。</p></div></div>
     {rawId && !selectedId && <p className="form-error" role="alert">会话编号无效。</p>}
     <div className={`messages-shell ${selectedId ? 'conversation-open' : ''}`}>
       <aside className="conversation-sidebar" aria-label="会话列表">
@@ -160,7 +157,7 @@ export function MessagesPage() {
           {loading && <p className="auth-loading" role="status">正在加载消息…</p>}
           {chatError && <div className="form-error" role="alert">{chatError}{paused && <span> 自动更新已暂停。</span>} <button className="text-button" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
           {active && !loading && <>
-            <header className="chat-heading">{active.item.images[0] && <img src={imageUrl(active.item.images[0].url)} alt="" />}<div><h2>{active.other_user.nickname}</h2><Link to={`/items/${active.item_id}`}>{active.item.title}</Link><Link to="/my-flow">查看相关记录</Link></div></header>
+            <header className="chat-heading">{active.item.images[0] && <img src={imageUrl(active.item.images[0].url)} alt="" />}<div><h2>{active.other_user.nickname}</h2><Link to={`/items/${active.item_id}`}>{active.item.title}</Link></div></header>
             <div className="message-feed" ref={feed} aria-label="历史消息">
               {hasOlder && <button className="text-button load-older" disabled={olderBusy} onClick={() => void older()}>{olderBusy ? '正在加载…' : '加载更早消息'}</button>}
               {messages.length === 0 && <p className="field-hint">还没有消息，发送第一句话吧。</p>}
@@ -168,7 +165,7 @@ export function MessagesPage() {
                 <span>{state.user?.id === message.sender_id ? '我' : active.other_user.nickname}</span><p>{message.content}</p><time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString('zh-CN')}</time><ReportButton target="message" id={message.id} />
               </article>)}
             </div>
-            <form className="message-composer" onSubmit={event => { event.preventDefault(); void send() }}><label htmlFor="message-content">消息内容</label><Textarea id="message-content" maxLength={1000} value={draft} disabled={sending} onChange={event => setDraft(event.target.value)} placeholder="输入消息" /><div><span className="message-count">{draft.length}/1000</span><InfoHint text="仅支持文字消息，最多 1000 字。" /><Button type="submit" disabled={sending || !draft.trim()}>{sending ? '正在发送…' : '发送'}</Button></div></form>
+            <form className="message-composer" onSubmit={event => { event.preventDefault(); void send() }}><label htmlFor="message-content">消息内容</label><textarea id="message-content" maxLength={1000} value={draft} disabled={sending} onChange={event => setDraft(event.target.value)} placeholder="输入文字消息，最多 1000 字" /><div><span className="field-hint">{draft.length}/1000 · 仅支持文字</span><button className="form-submit" disabled={sending || !draft.trim()}>{sending ? '正在发送…' : '发送'}</button></div></form>
           </>}
         </> : <div className="empty-state"><h2>选择一个会话开始沟通</h2><p>只有会话双方可以查看和发送消息。</p></div>}
       </section>

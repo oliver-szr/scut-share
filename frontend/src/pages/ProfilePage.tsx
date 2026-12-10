@@ -3,10 +3,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { AuthLayout } from '../components/AuthLayout'
-import { InfoHint } from '../components/InfoHint'
-import { Avatar, AvatarFallback } from '../components/ui/avatar'
-import { MessageCircle, LayoutDashboard, Flag, ShieldCheck, LogOut } from 'lucide-react'
-import { Button } from '../components/ui/button'
 
 export function ProfilePage() {
   const { state, logout } = useAuth()
@@ -27,18 +23,21 @@ export function ProfilePage() {
   }
 
   return (
-    <AuthLayout title="个人资料" subtitle="账号信息">
-      <div className="profile-identity"><Avatar><AvatarFallback>{state.user.nickname.slice(0, 1)}</AvatarFallback></Avatar><div><strong>{state.user.nickname}</strong><span>{state.user.campus}</span></div></div>
+    <AuthLayout title="个人中心" subtitle="你的账号信息，仅对你自己可见。">
       <dl className="profile-details">
         <div><dt>昵称</dt><dd>{state.user.nickname}</dd></div>
         <div><dt>所属校区</dt><dd>{state.user.campus}</dd></div>
         <div><dt>学号（已脱敏）</dt><dd>{state.user.student_no_masked}</dd></div>
       </dl>
-      <InfoHint text="学号仅用于登录，公开资料不展示。" />
-      <div className="profile-nav"><Link to="/my-flow"><LayoutDashboard size={18} />我的流通</Link><Link to="/messages"><MessageCircle size={18} />消息</Link><Link to="/my-reports"><Flag size={18} />举报与申诉</Link>{state.user.is_admin && <Link to="/admin/reports"><ShieldCheck size={18} />举报管理</Link>}</div>
+      <p className="field-hint">学号属于内部账号信息，公开资料中不会展示。</p>
+      <Link className="primary-link" to="/messages">我的消息 →</Link>
+      <Link className="primary-link" to="/my-reports">我的举报与申诉 →</Link>
+      <Link className="primary-link" to="/my-gifts">我的转赠 →</Link>
+      {state.user.is_admin && <Link className="primary-link" to="/admin/reports">举报管理 →</Link>}
+      <div className="owner-actions profile-links"><Link className="primary-link" to="/my-trades">我的交易 →</Link><Link className="primary-link" to="/my-borrows">我的借还 →</Link><Link className="primary-link" to="/my-items">我的发布 →</Link></div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <Button variant="outline" className="signout-button" type="button" disabled={busy} onClick={() => void signOut()}><LogOut size={16} />{busy ? '正在退出…' : '退出登录'}</Button>
-      <InfoHint text="资料修改、头像上传和密码修改功能开发中。" />
+      <button className="form-submit signout-button" type="button" disabled={busy} onClick={() => void signOut()}>{busy ? '正在退出…' : '退出登录'}</button>
+      <p className="profile-limit">资料修改、头像上传和密码修改尚未开放。</p>
     </AuthLayout>
   )
 }

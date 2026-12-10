@@ -3,11 +3,6 @@ import { Link } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import { reportsApi } from '../api/reports'
 import type { ReportTarget } from '../api/reports'
-import { InfoHint } from './InfoHint'
-import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
-import { Button } from './ui/button'
-import { Textarea } from './ui/textarea'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 
 export function ReportButton({ target, id }: { target: ReportTarget; id: number }) {
   const fieldId = useId()
@@ -27,13 +22,14 @@ export function ReportButton({ target, id }: { target: ReportTarget; id: number 
   }
   return <div className="report-action">
     {submitted ? <p className="field-hint" role="status">举报已提交。<Link to={`/my-reports?report=${submitted}`}>查看处理进度</Link></p>
-      : <Button variant="ghost" type="button" onClick={() => setOpen(true)}>举报</Button>}
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="report-dialog"><DialogTitle>提交举报</DialogTitle><form className="report-form" onSubmit={event => { event.preventDefault(); void submit() }}>
-      <label htmlFor={`${fieldId}-reason`}>举报原因</label><Select value={reason} onValueChange={value => setReason(value ?? reason)} disabled={busy}><SelectTrigger id={`${fieldId}-reason`}><SelectValue /></SelectTrigger><SelectContent>{['信息虚假或违规', '欺诈或描述不符', '逾期、损坏或未归还', '不当沟通', '其他'].map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
-      <label htmlFor={`${fieldId}-description`}>详细描述</label><Textarea id={`${fieldId}-description`} required maxLength={2000} value={description} disabled={busy} onChange={event => setDescription(event.target.value)} />
-      {target === 'message' && <InfoHint text="举报证据仅包含选中的这一条消息。" />}
+      : <button className="text-button" type="button" onClick={() => setOpen(value => !value)}>举报</button>}
+    {open && <form className="report-form" onSubmit={event => { event.preventDefault(); void submit() }}>
+      <label htmlFor={`${fieldId}-reason`}>举报原因</label><select id={`${fieldId}-reason`} value={reason} disabled={busy} onChange={event => setReason(event.target.value)}>{['信息虚假或违规', '欺诈或描述不符', '逾期、损坏或未归还', '不当沟通', '其他'].map(value => <option key={value}>{value}</option>)}</select>
+      <label htmlFor={`${fieldId}-description`}>详细描述</label><textarea id={`${fieldId}-description`} required maxLength={2000} value={description} disabled={busy} onChange={event => setDescription(event.target.value)} />
+      {target === 'message' && <p className="field-hint">只提交选中这一条消息的证据，不提交全部聊天记录。</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <Button type="submit" disabled={busy || !description.trim()}>{busy ? '正在提交…' : '提交举报'}</Button>
-    </form></DialogContent></Dialog>
+      <button className="contact-button" disabled={busy || !description.trim()}>{busy ? '正在提交…' : '提交举报'}</button>
+      <button className="text-button" type="button" disabled={busy} onClick={() => setOpen(false)}>取消</button>
+    </form>}
   </div>
 }

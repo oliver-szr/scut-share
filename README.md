@@ -4,15 +4,13 @@
 
 **让闲置物品流动起来，让校园互助自然发生。**
 
-二手交易与免费借还是并列的核心业务。交易通过自主咨询、协商和线下交接完成；免费借还覆盖申请、协商交接、双方借出确认和双方归还确认。兴趣标签、站内文字聊天、免费转赠、挂牌价格参考与基础举报申诉已开放。初期面向班级熟人圈，不实现班级邀请码或独立社交系统。
+二手交易与免费借还是并列的核心业务。交易通过自主咨询、协商和线下交接完成；免费借还覆盖申请、协商交接、双方借出确认和双方归还确认。兴趣标签、站内文字聊天、免费转赠、挂牌价格参考与基础举报申诉已开放。研究扩展新增站内调查问卷、借还不可变事件时间线、管理员聚合看板与低成本运营方案。初期面向班级熟人圈，不实现班级邀请码或独立社交系统。
 
 ## 当前范围
 
-完整的页面入口、交互与业务状态说明见[功能介绍与页面设计](docs/功能介绍与页面设计.md)。
-
 Phase 1 已实现注册、登录、退出、刷新恢复有效会话、个人信息查看、后端身份校验、数据库迁移和测试。Phase 2 已实现物品发布、编辑、下架、公开浏览、筛选搜索、详情、兴趣标签与本地图片上传。Phase 3 已实现二手购买意向、卖家接受/拒绝、商品预留、取消、双方成交确认与私有交易记录。Phase 4 已实现免费借用申请、物主审核、双方交接/归还确认、取消、重复借出和私有借还历史。Phase 5 已实现二手咨询、获同意借还聊天、私有会话列表、持久化文字消息、历史分页和当前会话轮询。Phase 6 已实现人工举报处理、一次复核申诉、免费转赠闭环和当前挂牌价格参考。Phase 7 完成首页入口、窄屏导航、状态提示和隔离演示数据脚本收束。保留 Phase 0 中文响应式首页及真实健康接口连接状态。
 
-页面：`/`、`/register`、`/login`、`/profile`、`/items`、`/items/:id`、`/items/new`、`/my-items`、`/my-trades`、`/my-borrows`、`/messages`、`/my-gifts`、`/my-reports`、`/admin/reports`。个人中心、发布、我的发布、我的交易、我的借还及我的消息、我的转赠、举报记录要求登录，举报管理仅管理员可访问；服务器不可达时显示明确错误。
+页面：`/`、`/register`、`/login`、`/profile`、`/items`、`/items/:id`、`/items/new`、`/my-items`、`/my-trades`、`/my-borrows`、`/messages`、`/my-gifts`、`/my-reports`、`/research`、`/admin/reports`、`/admin/research`。个人中心、发布、我的发布、我的交易、我的借还、我的消息、我的转赠、举报记录和调研问卷要求登录，管理页面仅管理员可访问；服务器不可达时显示明确错误。
 
 二手交易通过真实 API 记录状态，付款与交付在线下完成，平台不处理在线支付或资金托管。免费借还完全免费，无租金、押金或手续费；交接由双方自行协商，借出与归还都需要双方确认。站内文字聊天支持双方自主沟通，聊天不会改变交易/借还状态；举报申诉提供人工记录和复核，不自动处罚或改变历史业务状态。本阶段不支持资料修改、头像上传、密码修改、账号恢复或官方校园认证，不提供公开用户查询接口。
 
@@ -40,11 +38,7 @@ Phase 1 已实现注册、登录、退出、刷新恢复有效会话、个人信
 | pytest / HTTPX | 9.1.1 / 0.28.1 | 后端测试与 TestClient |
 | Starlette | 0.52.1 | FastAPI 底层；维持 HTTPX 0.x TestClient 兼容范围 |
 
-前端页面重构新增 `shadcn` 与 `@base-ui/react`（生成并支撑按钮、输入、选项卡、菜单、弹窗等基础组件）、`@animate-ui/react`（为这些组件提供交互动画）、`motion`（物品网格布局与跨页面图片过渡）、`lucide-react`（统一图标）、`class-variance-authority` 与 `cn`（组件变体和样式合并）、`tw-animate-css`（组件动画样式）以及 `@fontsource-variable/geist`（shadcn 初始化所需的本地字体资源）。首页第三轮新增 `embla-carousel-react`，用于图片轮播。物品详情页重构新增 `react-day-picker` 与 `date-fns`，支撑借用日期选择；`sonner` 用于服务端操作成功后的提示。组件源码通过 shadcn 官方 registry 安装，具体版本以 `frontend/package-lock.json` 为准。发现页与首页合并为 `/`，个人流通入口为 `/my-flow`；原有业务路径仍可访问。
-
-Node.js 24.13.0、npm 11.6.2。推荐 Node.js 24 LTS，支持范围见 frontend/package.json。Phase 1 没有无理由升级已有依赖。首页入口图片保存在 `frontend/public/home/`，加载时不依赖外部图片服务；其他页面按现有资源继续使用。
-
-首页第三轮按 [Shopix 官方效果图](https://shadcnstudio.com/templates/shopix-ecommerce-template) 重新组织入口卡片，并由官方 shadcn/ui 的 Input Group、Navigation Menu、Card、Toggle Group、Select、Carousel、Dialog、Drawer、Empty、Pagination 等组件组合实现；动画采用已安装的 Animate UI 和 Motion。此前下载的 ShadcnStore 免费 Block 已按本项目业务重新组合，现有首页文件不等同于原 Block 源码。入口摄影图片保存在项目内，仅用于业务入口装饰，不代表站内物品： [相机](https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f)、[书籍](https://images.unsplash.com/photo-1608099269227-82de5da1e4a8)、[文具](https://unsplash.com/photos/ouph2AfC2e8)。
+Node.js 24.13.0、npm 11.6.2。推荐 Node.js 24 LTS，支持范围见 frontend/package.json。Phase 1 没有无理由升级已有依赖。插画复用项目内 SVG，不使用外部字体或图片服务。
 
 前端精确依赖树在 frontend/package-lock.json；后端 requirements.in 记录直接依赖范围，requirements.txt 锁定已验证完整环境。运行和测试依赖目前一起安装。
 
@@ -54,7 +48,7 @@ Node.js 24.13.0、npm 11.6.2。推荐 Node.js 24 LTS，支持范围见 frontend/
 scut-share/
 ├── AGENTS.md / README.md / .gitignore
 ├── docs/
-│   ├── phase0-verification.md / phase1-verification.md / phase2-verification.md / phase3-verification.md / phase4-verification.md / phase5-verification.md / phase6-verification.md / phase7-verification.md / demo-guide.md
+│   ├── phase0-verification.md / phase1-verification.md / phase2-verification.md / phase3-verification.md / phase4-verification.md / phase5-verification.md / phase6-verification.md / phase7-verification.md / demo-guide.md / research-and-operations-plan.md
 │   └── phase0-*.jpg / phase1-*.jpg
 ├── frontend/
 │   ├── .env.example
@@ -76,7 +70,7 @@ scut-share/
     ├── alembic.ini
     ├── migrations/
     │   ├── env.py / script.py.mako
-    │   └── versions/20261012_{01_users_and_sessions,02_items,03_trade_intents,04_borrow_requests,05_conversations,06_reports,07_gifts}.py
+    │   └── versions/20261012_{01_users_and_sessions,02_items,03_trade_intents,04_borrow_requests,05_conversations,06_reports,07_gifts}.py / 20261207_08_research.py
     ├── app/
     │   ├── main.py / application.py / admin_cli.py
     │   ├── api/{router,dependencies}.py
@@ -130,7 +124,7 @@ $ProjectPython = Join-Path $env:USERPROFILE 'anaconda3\envs\scut_share_env\pytho
 & $ProjectPython -m alembic check
 ```
 
-当前 head 为 `20261012_07`。Phase 6 的 `20261012_06` 增加管理员字段及 reports/report_appeals，`20261012_07` 扩展 gift 模式并增加 gift_requests。SQLite 物品表约束通过迁移专用连接在事务中重建，避免外键级联删除，并检查迁移后外键完整性；API 连接继续启用外键。保留已有账号、物品、图片、交易、借还、会话及消息数据。重复升级到 head 保留数据。已有数据时先停止服务并备份 SQLite 文件；不要将 `downgrade base` 当作日常启动命令，它会删除表及数据。本次开发只迁移隔离验收库；启动现有开发库前需自行执行上述 upgrade 命令。
+当前 head 为 `20261207_08`。Phase 6 的 `20261012_06` 增加管理员字段及 reports/report_appeals，`20261012_07` 扩展 gift 模式并增加 gift_requests，`20261207_08` 增加 survey_responses 和 borrow_events，用于问卷聚合与借还过程证据链。SQLite 物品表约束通过迁移专用连接在事务中重建，避免外键级联删除，并检查迁移后外键完整性；API 连接继续启用外键。保留已有账号、物品、图片、交易、借还、会话及消息数据。重复升级到 head 保留数据。已有数据时先停止服务并备份 SQLite 文件；不要将 `downgrade base` 当作日常启动命令，它会删除表及数据。本次开发只迁移隔离验收库；启动现有开发库前需自行执行上述 upgrade 命令。
 
 迁移复用集中数据库路径和 Engine 创建函数。应用启动只执行 SELECT 1，退出释放连接；健康接口表示应用可响应，不持续监控数据库或证明业务可用。
 
@@ -163,7 +157,9 @@ npm.cmd run dev
 - 我的消息：http://127.0.0.1:5173/messages
 - 我的转赠：http://127.0.0.1:5173/my-gifts
 - 我的举报：http://127.0.0.1:5173/my-reports
+- 调研与运营：http://127.0.0.1:5173/research
 - 举报管理：http://127.0.0.1:5173/admin/reports
+- 调研管理：http://127.0.0.1:5173/admin/research
 - 健康接口：http://127.0.0.1:8000/api/health
 - API 文档：http://127.0.0.1:8000/docs
 

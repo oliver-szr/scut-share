@@ -67,6 +67,11 @@ def test_dual_confirmation_return_history_and_repeated_borrowing(actors):
     assert action(borrower, borrow_id, "cancel").status_code == 409
     completed = action(borrower, borrow_id, "confirm-return").json()
     assert completed["status"] == "completed" and completed["completed_at"]
+    assert [event["action"] for event in completed["events"]] == [
+        "requested", "approved", "handover_confirmed", "handover_confirmed", "borrowed",
+        "return_confirmed", "return_confirmed", "completed",
+    ]
+    assert all(event["actor"]["nickname"] in {"物主同学", "借用同学"} for event in completed["events"])
     for actor in (owner, borrower):
         assert action(actor, borrow_id, "confirm-return").json() == completed
         assert action(actor, borrow_id, "confirm-handover").json() == completed

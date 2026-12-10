@@ -2,14 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import { imageUrl } from '../api/items'
-import { BORROW_STATUS_LABELS, borrowsApi } from '../api/borrows'
+import { BORROW_EVENT_LABELS, BORROW_STATUS_LABELS, borrowsApi } from '../api/borrows'
 import type { BorrowAction, BorrowList, BorrowRole } from '../api/borrows'
 import { SiteHeader } from '../components/SiteHeader'
-import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs'
-import { BusinessProgress } from '../components/BusinessProgress'
-import { InfoHint } from '../components/InfoHint'
 import { ContactButton } from '../components/ContactButton'
 import { ReportButton } from '../components/ReportButton'
+import { reactXiaoman } from '../components/XiaomanPet'
 
 export function MyBorrowsPage() {
   const [role, setRole] = useState<BorrowRole>('borrower')
@@ -40,13 +38,16 @@ export function MyBorrowsPage() {
         : action === 'confirm-handover' ? updated.status === 'borrowed' ? '双方已确认借出，物品借用中。' : '你的交接确认已记录，等待对方确认。'
         : action === 'confirm-return' ? updated.status === 'completed' ? '双方已确认归还，物品重新可借，历史记录已保留。' : '你的归还确认已记录，等待对方确认。'
         : action === 'reject' ? '申请已拒绝。' : '借用申请已取消。')
+      if (action === 'approve') reactXiaoman({ pose: 'offer', message: '申请已同意，记得协商交接哦。' })
+      if (action === 'confirm-handover') reactXiaoman({ pose: updated.status === 'borrowed' ? 'cheer' : 'offer', message: updated.status === 'borrowed' ? '双方确认完成，借用开始啦！' : '已记录，等待对方确认。' })
+      if (action === 'confirm-return') reactXiaoman({ pose: updated.status === 'completed' ? 'cheer' : 'wave', message: updated.status === 'completed' ? '归还完成，谢谢爱护物品！' : '已记录，等待对方确认。' })
       setRevision(value => value + 1)
     } catch (failure) { setError(errorMessage(failure)) }
     finally { submitting.current = false; setBusy(null) }
   }
   return <div className="min-h-screen"><SiteHeader /><main className="page-width items-page">
-    <div className="items-heading"><div><p className="eyebrow">MY BORROWS</p><h1>我的借还</h1><InfoHint text="免费借用，线下交接；借出与归还均需双方确认。" /></div><Link className="primary-link" to="/items?mode=borrow">浏览免费借还 →</Link></div>
-    <Tabs value={role} onValueChange={value => { setRole(value as BorrowRole); setPage(1); setMessage(null) }}><TabsList aria-label="借还视图"><TabsTrigger value="borrower" disabled={busy !== null}>我借入的</TabsTrigger><TabsTrigger value="owner" disabled={busy !== null}>我借出的</TabsTrigger></TabsList></Tabs>
+    <div className="items-heading"><div><p className="eyebrow">MY BORROWS</p><h1>我的借还</h1><p>免费借用，线下交接；借出与归还均需双方确认。</p></div><Link className="primary-link" to="/items?mode=borrow">浏览免费借还 →</Link></div>
+    <div className="mode-toggle trade-tabs" aria-label="借还视图">{(['borrower', 'owner'] as const).map(value => <button key={value} type="button" className={role === value ? 'active' : ''} aria-pressed={role === value} disabled={busy !== null} onClick={() => { setRole(value); setPage(1); setMessage(null) }}>{value === 'borrower' ? '我借入的' : '我借出的'}</button>)}</div>
     <button className="text-button" disabled={busy !== null || loading} onClick={() => setRevision(value => value + 1)}>刷新借还</button>
     {message && <p className="form-success" role="status">{message}</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
@@ -61,13 +62,14 @@ export function MyBorrowsPage() {
         <div className="trade-copy"><div className="item-card-meta"><span>{BORROW_STATUS_LABELS[borrow.status]}</span><span>免费借还 #{borrow.id}</span>{overdue && <span className="overdue-badge">已逾期</span>}</div>
           <h2><Link to={`/items/${borrow.item_id}`}>{borrow.item.title}</Link></h2>
           <p>{role === 'borrower' ? `物主：${borrow.owner.nickname}` : `借用人：${borrow.borrower.nickname}`}</p>
-          <BusinessProgress type="borrow" stage={borrow.status === 'completed' ? 4 : borrow.status === 'return_pending' ? 3 : borrow.status === 'borrowed' ? 2 : borrow.status === 'approved' ? 1 : 0} status={borrow.status} /><p>预计开始：{new Date(borrow.requested_start_at).toLocaleString('zh-CN')}</p>
+          <p>预计开始：{new Date(borrow.requested_start_at).toLocaleString('zh-CN')}</p>
           <p>预计归还：{new Date(borrow.expected_return_at).toLocaleString('zh-CN')}</p>
           {borrow.note && <p className="trade-note">备注：{borrow.note}</p>}
-          {borrow.status === 'approved' && <><p className="field-hint">借出确认 · 物主：{borrow.owner_handover_confirmed_at ? '已确认' : '未确认'} · 借用人：{borrow.borrower_handover_confirmed_at ? '已确认' : '未确认'}</p><InfoHint text={handoverStarted ? '已有一方确认交接，请等待对方确认。' : '双方协商交接时间与地点，交接后分别确认。'} /></>}
-          {(borrow.status === 'borrowed' || borrow.status === 'return_pending') && <p className="field-hint">归还确认 · 物主：{borrow.owner_return_confirmed_at ? '已确认' : '未确认'} · 借用人：{borrow.borrower_return_confirmed_at ? '已确认' : '未确认'}。</p>}
+          {borrow.status === 'approved' && <><p className="field-hint">借出确认 · 物主：{borrow.owner_handover_confirmed_at ? '已确认' : '未确认'} · 借用人：{borrow.borrower_handover_confirmed_at ? '已确认' : '未确认'}</p><p className="field-hint">{handoverStarted ? '已有一方确认交接，不能单方面取消；请等待对方确认。' : '可联系对方协商交接时间和地点，交接后各自确认。'}</p></>}
+          {(borrow.status === 'borrowed' || borrow.status === 'return_pending') && <p className="field-hint">归还确认 · 物主：{borrow.owner_return_confirmed_at ? '已确认' : '未确认'} · 借用人：{borrow.borrower_return_confirmed_at ? '已确认' : '未确认'}。双方确认后才恢复可借；如有分歧请双方联系解决，可提交举报请求人工处理。</p>}
           {borrow.borrowed_at && <p className="field-hint">实际借出确认：{new Date(borrow.borrowed_at).toLocaleString('zh-CN')}</p>}
           {borrow.completed_at && <p className="field-hint">归还完成：{new Date(borrow.completed_at).toLocaleString('zh-CN')}</p>}
+          <details className="borrow-timeline"><summary>查看完整流程记录</summary>{borrow.events.length ? <ol>{borrow.events.map(event => <li key={event.id}><span>{BORROW_EVENT_LABELS[event.action] ?? event.action}</span><small>{event.actor.nickname} · {new Date(event.created_at).toLocaleString('zh-CN')}</small></li>)}</ol> : <p className="field-hint">此记录创建于事件留痕功能上线前，仍可查看上方双方确认时间。</p>}</details>
           <div className="owner-actions trade-actions">
             <ReportButton target="borrow" id={borrow.id} />
             {(['approved', 'borrowed', 'return_pending', 'completed'] as const).some(status => status === borrow.status) && <ContactButton context="borrow" id={borrow.id} />}

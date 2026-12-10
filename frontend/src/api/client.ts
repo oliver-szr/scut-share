@@ -17,12 +17,12 @@ export function errorMessage(error: unknown): string {
 }
 
 // Share transport, cookies, timeout and cancellation across REST endpoints.
-async function request(path: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', body?: unknown, signal?: AbortSignal): Promise<unknown> {
+async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: unknown, signal?: AbortSignal, timeoutMs = 5000): Promise<unknown> {
   const controller = new AbortController()
   const abort = () => controller.abort()
   if (signal?.aborted) abort()
   signal?.addEventListener('abort', abort, { once: true })
-  const timer = window.setTimeout(abort, 5000)
+  const timer = window.setTimeout(abort, timeoutMs)
 
   try {
     const response = await fetch(`${env.apiBaseUrl}${path}`, {
@@ -50,7 +50,8 @@ async function request(path: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
 
 export const apiClient = {
   get: (path: string, signal?: AbortSignal) => request(path, 'GET', undefined, signal),
-  post: (path: string, body?: unknown, signal?: AbortSignal) => request(path, 'POST', body, signal),
+  post: (path: string, body?: unknown, signal?: AbortSignal, timeoutMs?: number) => request(path, 'POST', body, signal, timeoutMs),
+  put: (path: string, body?: unknown, signal?: AbortSignal) => request(path, 'PUT', body, signal),
   patch: (path: string, body?: unknown, signal?: AbortSignal) => request(path, 'PATCH', body, signal),
   delete: (path: string, signal?: AbortSignal) => request(path, 'DELETE', undefined, signal),
   onUnauthorized: (listener: () => void) => {

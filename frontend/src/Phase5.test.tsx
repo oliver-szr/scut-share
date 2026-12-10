@@ -142,6 +142,7 @@ it('借还记录只在同意及后续阶段展示联系入口，并使用申请 
     note: null, status, owner_handover_confirmed_at: null, borrower_handover_confirmed_at: null,
     owner_return_confirmed_at: null, borrower_return_confirmed_at: null, borrowed_at: null, completed_at: null,
     created_at: timestamp, updated_at: timestamp, item: conversation.item, owner: conversation.other_user, borrower: { id: 2, nickname: '当前同学' },
+    events: [],
   }))
   fetchMock.mockImplementation(async url => json(String(url).includes('/auth/me') ? user : { borrows: rows, total: 7, page: 1, page_size: 20 }))
   const start = vi.spyOn(conversationsApi, 'start').mockResolvedValue({ ...conversation, context_type: 'borrow_request', borrow_request_id: 3 })

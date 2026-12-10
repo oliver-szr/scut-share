@@ -5,9 +5,6 @@ import { imageUrl } from '../api/items'
 import { TRADE_STATUS_LABELS, tradesApi } from '../api/trades'
 import type { TradeAction, TradeList, TradeRole } from '../api/trades'
 import { SiteHeader } from '../components/SiteHeader'
-import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs'
-import { BusinessProgress } from '../components/BusinessProgress'
-import { InfoHint } from '../components/InfoHint'
 import { ContactButton } from '../components/ContactButton'
 import { ReportButton } from '../components/ReportButton'
 
@@ -47,8 +44,8 @@ export function MyTradesPage() {
   }
 
   return <div className="min-h-screen"><SiteHeader /><main className="page-width items-page">
-    <div className="items-heading"><div><p className="eyebrow">MY TRADES</p><h1>我的交易</h1><InfoHint text="付款和商品交付在线下完成，双方确认后才记录为已成交。" /></div><Link className="primary-link" to="/items?mode=sale">浏览二手出售 →</Link></div>
-    <Tabs value={role} onValueChange={value => { setRole(value as TradeRole); setPage(1); setMessage(null) }}><TabsList aria-label="交易视图"><TabsTrigger value="buyer" disabled={busy !== null}>我买入的</TabsTrigger><TabsTrigger value="seller" disabled={busy !== null}>我卖出的</TabsTrigger></TabsList></Tabs>
+    <div className="items-heading"><div><p className="eyebrow">MY TRADES</p><h1>我的交易</h1><p>付款和商品交付在线下完成，双方确认后才记录为已成交。</p></div><Link className="primary-link" to="/items?mode=sale">浏览二手出售 →</Link></div>
+    <div className="mode-toggle trade-tabs" aria-label="交易视图">{(['buyer', 'seller'] as const).map(value => <button key={value} type="button" className={role === value ? 'active' : ''} aria-pressed={role === value} disabled={busy !== null} onClick={() => { setRole(value); setPage(1); setMessage(null) }}>{value === 'buyer' ? '我买入的' : '我卖出的'}</button>)}</div>
     {message && <p className="form-success" role="status">{message}</p>}
     {error && <div className="form-error" role="alert">{error} <button className="text-button" disabled={busy !== null} onClick={() => setRevision(value => value + 1)}>刷新交易</button></div>}
     {loading && <p className="auth-loading" role="status">正在加载交易…</p>}
@@ -60,9 +57,9 @@ export function MyTradesPage() {
         <div className="trade-copy"><div className="item-card-meta"><span>{TRADE_STATUS_LABELS[trade.status]}</span><span>交易 #{trade.id}</span></div>
           <h2><Link to={`/items/${trade.item_id}`}>{trade.item.title}</Link></h2>
           <p>{role === 'buyer' ? `卖家：${trade.seller.nickname}` : `买家：${trade.buyer.nickname}`}</p>
-          <BusinessProgress type="trade" stage={trade.status === 'completed' ? 2 : trade.status === 'reserved' ? 1 : 0} status={trade.status} /><strong>意向价格 ¥{(trade.price_cents_snapshot / 100).toFixed(2)}</strong>
+          <strong>意向价格 ¥{(trade.price_cents_snapshot / 100).toFixed(2)}</strong>
           {trade.note && <p className="trade-note">备注：{trade.note}</p>}
-          {trade.status === 'reserved' && <><p className="field-hint">买方：{trade.buyer_confirmed_at ? '已确认' : '未确认'} · 卖方：{trade.seller_confirmed_at ? '已确认' : '未确认'}</p><InfoHint text={confirmed ? '一方已确认，等待对方确认。' : '双方线下协商付款与交付，完成后分别确认。'} /></>}
+          {trade.status === 'reserved' && <><p className="field-hint">买方：{trade.buyer_confirmed_at ? '已确认' : '未确认'} · 卖方：{trade.seller_confirmed_at ? '已确认' : '未确认'}</p><p className="field-hint">{confirmed ? '已有一方确认，不能单方面取消；如有分歧请双方联系解决，可提交举报请求人工处理。' : '预留后可联系对方协商线下付款和交付。'}</p></>}
           {trade.completed_at && <p className="field-hint">成交时间：{new Date(trade.completed_at).toLocaleString('zh-CN')}</p>}
           <div className="owner-actions trade-actions">
             <ReportButton target="trade" id={trade.id} />

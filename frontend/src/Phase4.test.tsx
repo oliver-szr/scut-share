@@ -20,6 +20,7 @@ const initialBorrow: Borrow = {
   owner_return_confirmed_at: null, borrower_return_confirmed_at: null, borrowed_at: null, completed_at: null,
   created_at: timestamp, updated_at: timestamp, item: { id: 1, title: '共享相机', images: [] },
   owner: { id: 1, nickname: '物主同学' }, borrower: { id: 2, nickname: '当前同学' },
+  events: [],
 }
 const fetchMock = vi.fn<typeof fetch>()
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
