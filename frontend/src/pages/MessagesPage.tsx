@@ -102,7 +102,7 @@ function itemStatus(item: Conversation['item']) {
 }
 
 function contextLabel(context: Conversation['context_type']) {
-  return context === 'sale_item' ? '二手咨询' : '免费借还'
+  return context === 'sale_item' ? '二手咨询' : context === 'gift_item' ? '免费转赠' : '免费借还'
 }
 
 export function MessagesPage() {
@@ -541,7 +541,7 @@ export function MessagesPage() {
                         </Item>
                         {active.related_record_exists && (
                           <Link
-                            to={`/activity?tab=${active.context_type === 'sale_item' ? 'trades' : 'borrows'}`}
+                            to={`/activity?tab=${active.context_type === 'sale_item' ? 'trades' : active.context_type === 'gift_item' ? 'gifts' : 'borrows'}`}
                             className="chat-related-record"
                           >
                             查看流通记录<ChevronRight size={14} />

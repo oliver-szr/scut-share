@@ -189,7 +189,7 @@ def withdraw_item(item_id: int, user: AuthenticatedUser, db: DbSession) -> ItemR
 
 def _ensure_no_trade(db, item_id: int) -> None:
     if db.scalar(select(TradeIntent.id).where(
-        TradeIntent.item_id == item_id, TradeIntent.status.in_(["pending", "reserved", "completed"]),
+        TradeIntent.item_id == item_id, TradeIntent.status.in_(["pending", "reserved", "paid", "shipped", "after_sale", "completed", "refunded"]),
     ).limit(1)) is not None:
         raise HTTPException(status_code=409, detail="物品有待处理、已预留或已完成交易，不能改价、切换方式或下架；请先处理有效交易。")
 

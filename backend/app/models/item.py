@@ -46,7 +46,7 @@ class Item(Base):
     owner = relationship("User")
     trade_state = column_property(
         select(TradeIntent.status).where(
-            TradeIntent.item_id == id, TradeIntent.status.in_(["reserved", "completed"]),
+            TradeIntent.item_id == id, TradeIntent.status.in_(["reserved", "paid", "shipped", "after_sale", "completed", "refunded"]),
         ).correlate_except(TradeIntent).scalar_subquery()
     )
     borrow_state = column_property(
@@ -64,7 +64,7 @@ class Item(Base):
             return {"approved": "reserved", "borrowed": "borrowed", "return_pending": "return_pending"}.get(self.borrow_state, "available")
         if self.mode == ItemMode.GIFT:
             return {"approved": "reserved", "completed": "gifted"}.get(self.gift_state, "available")
-        return {"reserved": "reserved", "completed": "sold"}.get(self.trade_state, "available")
+        return {"reserved": "reserved", "paid": "reserved", "shipped": "reserved", "after_sale": "reserved", "completed": "sold", "refunded": "sold"}.get(self.trade_state, "available")
 
     images: Mapped[list["ItemImage"]] = relationship(
         back_populates="item", cascade="all, delete-orphan", order_by="ItemImage.created_at",

@@ -5,9 +5,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from pydantic import SecretStr
 
 from app.models.gift_request import GiftRequest
 from app.models.user import User
+from app.api.routes import prices
 from test_borrows import PAYLOAD
 from test_items import ORIGIN, item_payload, register_and_login
 
@@ -45,6 +47,50 @@ def report(actor, kind, target_id):
 
 def gift(actor, published):
     return actor.post(f"/api/items/{published['id']}/gift-requests", headers=ORIGIN, json={"note": "周末交接"})
+
+
+def test_gift_conversation_shares_item_once_and_owner_sees_application(actors):
+    owner, buyer, other = actors
+    published = item(owner, "gift", title="赠送教材")
+    path = f"/api/items/{published['id']}/gift-conversation"
+    assert buyer.post(path).status_code == 403
+    assert owner.post(path, headers=ORIGIN).status_code == 409
+    first = buyer.post(path, headers=ORIGIN, json={})
+    assert first.status_code == 200
+    conversation = first.json()
+    assert conversation["context_type"] == "gift_item"
+    assert buyer.post(path, headers=ORIGIN).json()["id"] == conversation["id"]
+    messages = owner.get(f"/api/conversations/{conversation['id']}/messages").json()["messages"]
+    assert len(messages) == 1
+    assert f"/items/{published['id']}" in messages[0]["content"]
+    assert other.get(f"/api/conversations/{conversation['id']}").status_code == 404
+    created = gift(buyer, published)
+    assert created.status_code == 201
+    assert owner.get("/api/gifts/pending-count").json() == {"count": 1}
+    assert buyer.get("/api/gifts/pending-count").json() == {"count": 0}
+    owner_record = owner.get("/api/gifts/mine?role=owner").json()["gifts"][0]
+    assert owner_record["id"] == created.json()["id"]
+    assert owner.get(f"/api/conversations/{conversation['id']}").json()["related_record_exists"] is True
+
+
+def test_ai_price_reference_selects_only_existing_similar_items(actors, test_app, monkeypatch):
+    owner, buyer, _ = actors
+    target = item(owner, title="相机套装", category="数码配件")
+    similar = item(owner, title="相机机身", category="数码配件", price_cents=40000)
+    unrelated = item(owner, title="充电器", category="数码配件", price_cents=2000)
+    test_app.state.settings.deepseek_api_key = SecretStr("test-system-key")
+    captured = {}
+
+    async def fake_complete(key, model, messages, max_tokens=700, proxy=None):
+        captured["messages"] = messages
+        return f"[{similar['id']}, {unrelated['id']}, 999999]"
+
+    monkeypatch.setattr(prices, "complete_chat", fake_complete)
+    response = buyer.get(f"/api/items/{target['id']}/price-reference")
+    assert response.status_code == 200
+    assert {row["id"] for row in response.json()["items"]} == {similar["id"], unrelated["id"]}
+    assert "相机套装" in captured["messages"][1]["content"]
+    assert all(row["id"] != 999999 for row in response.json()["items"])
 
 
 def act(actor, gift_id, action):
@@ -233,7 +279,7 @@ def test_price_reference_public_filters_and_insufficient_same_campus(actors):
     result = buyer.get(path).json()
     assert {row["id"] for row in result["items"]} == {row["id"] for row in valid}
     assert result["sample_count"] == 3 and result["min_price_cents"] == 1000 and result["max_price_cents"] == 3400
-    assert result["disclaimer"] == "仅供参考，展示的是当前挂牌价，不代表实际成交价或公允价格。"
+    assert result["disclaimer"] == "同类在售物品的挂牌价格。"
     limited = buyer.get(path + "?same_campus=true").json()
     assert limited["sample_count"] == 2 and limited["min_price_cents"] is None
     assert buyer.get(f"/api/items/{gift_item['id']}/price-reference").status_code == 409

@@ -13,5 +13,6 @@ export const GIFT_STATUS = { pending: '待物主处理', approved: '已同意，
 export const giftsApi = {
   create: async (id: number, note: string) => await apiClient.post(`/items/${id}/gift-requests`, { note: note.trim() || null }) as Gift,
   mine: async (role: 'owner' | 'recipient', page: number, signal?: AbortSignal) => await apiClient.get(`/gifts/mine?role=${role}&page=${page}&page_size=20`, signal) as GiftList,
+  pendingCount: async (signal?: AbortSignal) => await apiClient.get('/gifts/pending-count', signal) as { count: number },
   action: async (id: number, action: GiftAction) => await apiClient.post(`/gifts/${id}/${action}`) as Gift,
 }

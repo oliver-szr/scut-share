@@ -63,7 +63,7 @@ function giftStep(gift: Gift) {
 
 export function MyGiftsPage({ embedded = false, refreshToken = 0 }: ActivityViewProps) {
   const [params, setParams] = useSearchParams()
-  const role: GiftRole = params.get('role') === 'owner' ? 'owner' : 'recipient'
+  const role: GiftRole = params.get('role') === 'recipient' ? 'recipient' : 'owner'
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
   const [data, setData] = useState<GiftList | null>(null)

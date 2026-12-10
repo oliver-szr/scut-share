@@ -3,7 +3,7 @@ import type { Category, ItemImage, ItemMode, ItemOwner } from './items'
 
 export interface Message { id: number; conversation_id: number; sender_id: number; content: string; created_at: string }
 export interface Conversation {
-  id: number; context_type: 'sale_item' | 'borrow_request'; item_id: number; borrow_request_id: number | null
+  id: number; context_type: 'sale_item' | 'gift_item' | 'borrow_request'; item_id: number; borrow_request_id: number | null
   related_record_exists: boolean
   other_user: ItemOwner
   item: {
@@ -20,7 +20,7 @@ export interface Conversation {
 }
 export interface ConversationList { conversations: Conversation[]; total: number; page: number; page_size: number }
 export interface MessageList { messages: Message[]; has_more: boolean }
-export type ChatContext = 'item' | 'trade' | 'borrow'
+export type ChatContext = 'item' | 'trade' | 'borrow' | 'gift'
 
 function parseConversation(data: unknown): Conversation {
   if (typeof data !== 'object' || data === null || !('id' in data) || typeof data.id !== 'number' || !('other_user' in data)) throw new Error('Invalid conversation response')
@@ -33,7 +33,7 @@ function parseMessage(data: unknown): Message {
 
 export const conversationsApi = {
   start: async (context: ChatContext, id: number) => parseConversation(await apiClient.post(
-    context === 'item' ? `/items/${id}/conversations` : context === 'trade' ? `/trades/${id}/conversation` : `/borrows/${id}/conversation`, {},
+    context === 'item' ? `/items/${id}/conversations` : context === 'trade' ? `/trades/${id}/conversation` : context === 'gift' ? `/items/${id}/gift-conversation` : `/borrows/${id}/conversation`, {},
   )),
   list: async (page = 1, signal?: AbortSignal): Promise<ConversationList> => {
     const data = await apiClient.get(`/conversations?page=${page}&page_size=20`, signal)
