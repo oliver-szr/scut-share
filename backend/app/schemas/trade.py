@@ -5,7 +5,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.item import ItemImageResponse, PublicOwner
 
-TradeStatus = Literal["pending", "reserved", "paid", "shipped", "after_sale", "rejected", "canceled", "completed", "refunded"]
+TradeStatus = Literal["communicating", "pending", "reserved", "paid", "shipped", "after_sale", "rejected", "canceled", "completed", "refunded"]
+
+
+class SimulatedPayment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    price_cents: int = Field(gt=0, le=100_000_000, strict=True)
 
 
 class TradeIntentCreate(BaseModel):
@@ -43,6 +48,7 @@ class TradeResponse(BaseModel):
     buyer_id: int
     seller_id: int
     price_cents_snapshot: int
+    payment_price_cents: int | None
     note: str | None
     status: TradeStatus
     buyer_confirmed_at: datetime | None

@@ -12,6 +12,7 @@ from app.db.session import begin_item_write
 from app.models.gift_request import GiftRequest
 from app.models.item import Item
 from app.schemas.gift import GiftCreate, GiftList, GiftResponse
+from app.services.conversation_events import notify_owner
 
 router = APIRouter(tags=["gifts"])
 trusted_origin = [Depends(require_trusted_origin)]
@@ -55,13 +56,22 @@ def create(item_id: int, payload: GiftCreate, user: AuthenticatedUser, db: DbSes
         raise HTTPException(status_code=409, detail="你已有有效领取申请，请查看我的转赠。")
     row = GiftRequest(item_id=item_id, owner_id=item.owner_id, recipient_id=user.id, note=payload.note)
     db.add(row)
+    try:
+        db.flush()
+        notify_owner(db, item, user.id, "gift_requested", row.id)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="已有有效领取申请，请刷新后重试。") from None
     return _commit(db, row, user.id)
 
 
 @router.get("/gifts/mine", response_model=GiftList)
 def mine(user: AuthenticatedUser, db: DbSession, role: Literal["owner", "recipient"] | None = None,
-         page: int = Query(1, ge=1, le=10000), page_size: int = Query(20, ge=1, le=50)):
+         page: int = Query(1, ge=1, le=10000), page_size: int = Query(20, ge=1, le=50),
+         record_id: int | None = Query(None, gt=0)):
     scope = GiftRequest.owner_id == user.id if role == "owner" else GiftRequest.recipient_id == user.id if role == "recipient" else or_(GiftRequest.owner_id == user.id, GiftRequest.recipient_id == user.id)
+    if record_id is not None:
+        scope = scope & (GiftRequest.id == record_id)
     total = db.scalar(select(func.count()).select_from(GiftRequest).where(scope)) or 0
     ids = db.scalars(select(GiftRequest.id).where(scope).order_by(GiftRequest.created_at.desc(), GiftRequest.id.desc()).offset((page - 1) * page_size).limit(page_size)).all()
     return GiftList(gifts=[_serialize(_get(db, gift_id, user.id)) for gift_id in ids], total=total, page=page, page_size=page_size)

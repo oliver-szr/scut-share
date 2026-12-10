@@ -30,7 +30,11 @@ function initialBox(): WindowBox {
   return fitBox({ width, height, x: (window.innerWidth - width) / 2, y: (window.innerHeight - height) / 2 })
 }
 
-export function XiaomanChat({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function XiaomanChat({ open, onOpenChange, onClosed }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onClosed?: () => void
+}) {
   const { state } = useAuth()
   const userId = state.status === 'authenticated' ? state.user.id : null
   const [usage, setUsage] = useState<XiaomanUsage | null>(null)
@@ -99,7 +103,7 @@ export function XiaomanChat({ open, onOpenChange }: { open: boolean; onOpenChang
     } finally { setBusy(false) }
   }
 
-  return <Dialog open={open} onOpenChange={onOpenChange}>
+  return <Dialog open={open} onOpenChange={onOpenChange} onOpenChangeComplete={isOpen => { if (!isOpen) onClosed?.() }}>
     <DialogContent className="xiaoman-chat-dialog translate-x-0 translate-y-0" showCloseButton={false} style={{ left: box.x, top: box.y, width: box.width, height: box.height, translate: 'none' }}>
       <DialogHeader className="xiaoman-chat-header" title="按住拖动对话窗口" onPointerDown={beginDrag} onPointerMove={drag} onPointerUp={() => { dragStart.current = null }} onPointerCancel={() => { dragStart.current = null }}>
         <div className="xiaoman-chat-heading"><span className="xiaoman-chat-avatar" aria-hidden="true"><img src="/xiaoman/black-ball-body.png" alt="" /><i /><i /></span><div><DialogTitle>小满对话</DialogTitle><DialogDescription>华园易享 · 使用帮助</DialogDescription></div></div>

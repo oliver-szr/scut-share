@@ -255,7 +255,6 @@ h2 { font-size: 24px; font-weight: 700; letter-spacing: -.5px; }
 .contact-action { margin-block: 8px; }
 .contact-button { border: 1px solid #545454; border-radius: 7px; padding: 9px 15px; color: #545454; background: #f3f3f3; cursor: pointer; }
 .contact-button:disabled { opacity: .6; cursor: wait; }
-.messages-page { padding-block: 38px 55px; }
 .messages-shell { display: grid; grid-template-columns: 300px minmax(0, 1fr); border: 1px solid #e2e2e2; border-radius: 12px; overflow: hidden; background: #ffffff; }
 .conversation-sidebar { border-right: 1px solid #e2e2e2; padding: 15px; max-height: 720px; overflow-y: auto; }
 .conversation-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 15px; }
@@ -311,7 +310,6 @@ h2 { font-size: 24px; font-weight: 700; letter-spacing: -.5px; }
   .header-nav { justify-content: flex-end; gap: 12px; }
   .trade-card-row { grid-template-columns: 75px minmax(0, 1fr); padding: 14px; gap: 12px; }
   .trade-copy h2 { font-size: 18px; }
-  .messages-page { padding-block: 25px 40px; }
   .messages-shell { grid-template-columns: minmax(0, 1fr); }
   .conversation-sidebar { border-right: 0; max-height: none; }
   .messages-shell .chat-panel { display: none; }
@@ -1076,3 +1074,71 @@ body{background:#ffffff;color:#212121}.page-width{width:min(1440px,calc(100% - 6
 .activity-pending-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; background: #272727; color: #ffffff; font-size: 12px; font-weight: 700; }
 .market-showcase-card .showcase-copy { transition: transform .24s ease; }
 .market-showcase-card:hover .showcase-copy, .market-showcase-card:focus-within .showcase-copy { transform: translateY(-5px); }
+
+html { scrollbar-gutter: stable; }
+.activity-step:not(:last-child)::after {
+  position: static;
+  flex: 1 1 22px;
+  min-width: 12px;
+  margin-inline: 3px 8px;
+}
+.activity-step > span:last-child { flex: 0 0 auto; }
+.activity-stepper { overflow-x: auto; }
+.simulated-payment { max-width: min(calc(100vw - 2rem), 27rem); }
+.simulated-payment-summary { display: grid; justify-items: center; gap: 7px; padding-block: 4px; overflow-wrap: anywhere; }
+.simulated-payment-summary strong { font-size: 23px; }
+.simulated-payment-summary img { width: 172px; height: 172px; border: 1px solid var(--border); border-radius: 8px; }
+.price-reference-items [data-slot=item] { gap: 10px; }
+.price-reference-items [data-slot=item-media] { width: 52px; height: 52px; }
+.price-reference-items [data-slot=item-content] { min-width: 0; }
+.price-reference-items [data-slot=item-title] { max-width: 100%; }
+.message-unread {
+  display: inline-grid;
+  min-width: 19px;
+  min-height: 19px;
+  padding-inline: 4px;
+  place-items: center;
+  border-radius: 999px;
+  background: #b4232c;
+  color: #fff;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.mobile-message-link { position: relative; }
+.mobile-message-link > .message-unread { position: absolute; top: 1px; right: max(1px, calc(50% - 25px)); }
+.message-business-link {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  justify-self: start;
+  align-items: center;
+  gap: 8px;
+  min-width: min(220px, 100%);
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--card-foreground);
+}
+.message-row.own .message-business-link { justify-self: end; }
+.message-business-link:hover { background: var(--muted); }
+.message-business-link img { width: 32px; height: 32px; border-radius: 5px; object-fit: cover; }
+.message-business-link strong, .message-business-link small { display: block; overflow-wrap: anywhere; }
+.message-business-link small { color: var(--muted-foreground); }
+.message-chat-locked { padding: 14px; border-top: 1px solid var(--border); color: var(--muted-foreground); text-align: center; }
+
+@media (max-width: 680px) {
+  .messages-workspace { height: max(410px, calc(100dvh - 230px)); }
+  .activity-stepper { flex-direction: column; gap: 8px; overflow: visible; }
+  .activity-step { min-width: 0; }
+  .activity-step:not(:last-child)::after {
+    position: absolute;
+    left: 9px;
+    top: 20px;
+    width: 1px;
+    min-width: 0;
+    height: 8px;
+    margin: 0;
+  }
+}

@@ -47,6 +47,7 @@ export function WorkbenchPage() {
     const next = new URLSearchParams(params)
     next.set('tab', value)
     next.delete('page')
+    next.delete('record')
     setParams(next)
   }
 

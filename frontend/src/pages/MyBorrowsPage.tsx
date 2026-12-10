@@ -78,6 +78,7 @@ function timeProgress(borrow: Borrow) {
 
 export function MyBorrowsPage({ embedded = false, refreshToken = 0 }: ActivityViewProps) {
   const [params, setParams] = useSearchParams()
+  const record = params.get('record')
   const role: BorrowRole = params.get('role') === 'owner' ? 'owner' : 'borrower'
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
@@ -95,7 +96,8 @@ export function MyBorrowsPage({ embedded = false, refreshToken = 0 }: ActivityVi
     setLoading(true)
     setError(null)
     setData(null)
-    borrowsApi.mine(role, page, controller.signal)
+    const request = record ? borrowsApi.mine(role, page, controller.signal, record) : borrowsApi.mine(role, page, controller.signal)
+    request
       .then(result => {
         if (!controller.signal.aborted) setData(result)
       })
@@ -106,7 +108,7 @@ export function MyBorrowsPage({ embedded = false, refreshToken = 0 }: ActivityVi
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [role, page, revision, refreshToken])
+  }, [role, page, revision, refreshToken, record])
 
   useEffect(() => {
     if (!data) return
@@ -120,6 +122,7 @@ export function MyBorrowsPage({ embedded = false, refreshToken = 0 }: ActivityVi
     const next = new URLSearchParams(params)
     next.set('role', nextRole)
     next.delete('page')
+    next.delete('record')
     setParams(next)
     setPage(1)
     setMessage(null)
@@ -211,6 +214,7 @@ export function MyBorrowsPage({ embedded = false, refreshToken = 0 }: ActivityVi
         {data && <span>{role === 'borrower' ? '我借入的' : '我借出的'} · {data.total} 笔</span>}
       </div>
 
+      {record && <Button variant="ghost" onClick={() => setRole(role)}>查看全部借还记录</Button>}
       {message && <p className="activity-feedback" role="status">{message}</p>}
       {error && (
         <Alert variant="destructive">

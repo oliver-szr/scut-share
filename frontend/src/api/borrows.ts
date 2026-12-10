@@ -24,8 +24,8 @@ function parseBorrow(data: unknown): Borrow {
 
 export const borrowsApi = {
   create: async (itemId: number, input: BorrowInput) => parseBorrow(await apiClient.post(`/items/${itemId}/borrow-requests`, input)),
-  mine: async (role: BorrowRole, page = 1, signal?: AbortSignal): Promise<BorrowList> => {
-    const data = await apiClient.get(`/borrows/mine?role=${role}&page=${page}&page_size=20`, signal)
+  mine: async (role: BorrowRole, page = 1, signal?: AbortSignal, record?: string | null): Promise<BorrowList> => {
+    const data = await apiClient.get(`/borrows/mine?role=${role}&page=${record ? 1 : page}&page_size=20${record ? '&record_id=' + encodeURIComponent(record) : ''}`, signal)
     if (typeof data !== 'object' || data === null || !('borrows' in data) || !Array.isArray(data.borrows)) throw new Error('Invalid borrow list response')
     return { ...(data as BorrowList), borrows: data.borrows.map(parseBorrow) }
   },

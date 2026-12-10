@@ -105,6 +105,25 @@ function contextLabel(context: Conversation['context_type']) {
   return context === 'sale_item' ? '二手咨询' : context === 'gift_item' ? '免费转赠' : '免费借还'
 }
 
+function businessMessageLink(message: Message, itemId: number, own: boolean) {
+  if (message.event === 'item_shared') return { to: '/items/' + itemId, action: '查看物品' }
+  if (!message.record_id) return null
+  const record = '&record=' + message.record_id
+  if (message.event === 'gift_requested') return {
+    to: '/activity?tab=gifts&role=' + (own ? 'recipient' : 'owner') + record,
+    action: own ? '查看领取申请' : '审核领取申请',
+  }
+  if (message.event === 'borrow_requested') return {
+    to: '/activity?tab=borrows&role=' + (own ? 'borrower' : 'owner') + record,
+    action: own ? '查看借用申请' : '审核借用申请',
+  }
+  if (message.event === 'trade_paid' || message.event === 'trade_requested') return {
+    to: '/activity?tab=trades&role=' + (own ? 'buyer' : 'seller') + record,
+    action: message.event === 'trade_paid' ? '查看交易' : '查看购买意向',
+  }
+  return null
+}
+
 export function MessagesPage() {
   const { state } = useAuth()
   const [params, setParams] = useSearchParams()
@@ -141,17 +160,21 @@ export function MessagesPage() {
     const controller = new AbortController()
     setListLoading(true)
     setListError(null)
-    conversationsApi.list(page, controller.signal)
-      .then(result => {
+    const refresh = (initial: boolean) => {
+      if (!initial && document.hidden) return
+      void conversationsApi.list(page, controller.signal).then(result => {
         if (!controller.signal.aborted) setList(result)
       })
       .catch(failure => {
-        if (!controller.signal.aborted) setListError(errorMessage(failure))
+        if (!controller.signal.aborted && initial) setListError(errorMessage(failure))
       })
       .finally(() => {
-        if (!controller.signal.aborted) setListLoading(false)
+        if (!controller.signal.aborted && initial) setListLoading(false)
       })
-    return () => controller.abort()
+    }
+    refresh(true)
+    const timer = window.setInterval(() => refresh(false), 8000)
+    return () => { controller.abort(); window.clearInterval(timer) }
   }, [page, listRevision])
 
   const updatePreview = (message: Message) => {
@@ -178,6 +201,9 @@ export function MessagesPage() {
     let ready = false
     let inFlight = false
     let cursor = 0
+    let readThrough = 0
+    let trackedReads = false
+    let waitingForApproval = false
     sendController.current?.abort()
     sendController.current = null
     olderController.current?.abort()
@@ -194,6 +220,22 @@ export function MessagesPage() {
     pausedRef.current = false
     setPaused(false)
     setLoading(selectedId !== null)
+
+    const markSeen = async (through: number) => {
+      if (!selectedId || document.hidden || !through || !trackedReads || through <= readThrough) return
+      try {
+        await conversationsApi.markRead(selectedId, through, controller.signal)
+        if (disposed) return
+        readThrough = Math.max(through, readThrough)
+        setList(current => current && ({
+          ...current,
+          conversations: current.conversations.map(row => row.id === selectedId
+            && (row.last_message?.id ?? 0) <= through ? { ...row, unread_count: 0 } : row),
+        }))
+      } catch {
+        // Leave the server's counter as-is and retry at the next visible poll.
+      }
+    }
 
     const schedule = () => {
       clearTimeout(timer)
@@ -219,6 +261,14 @@ export function MessagesPage() {
             cursor = last.id
             updatePreview(last)
           }
+          if (waitingForApproval) {
+            const details = await conversationsApi.get(selectedId, pollController.signal)
+            if (!disposed && !pollController.signal.aborted) {
+              waitingForApproval = details.can_send === false
+              setConversation(details)
+            }
+          }
+          void markSeen(cursor)
         }
       } catch (failure) {
         if (!disposed && !pollController.signal.aborted) {
@@ -235,7 +285,7 @@ export function MessagesPage() {
     const visibility = () => {
       clearTimeout(timer)
       if (document.hidden) pollController?.abort()
-      else schedule()
+      else { void markSeen(cursor); schedule() }
     }
 
     document.addEventListener('visibilitychange', visibility)
@@ -250,7 +300,11 @@ export function MessagesPage() {
           setMessages(history.messages)
           setHasOlder(history.has_more)
           cursor = history.messages.at(-1)?.id ?? 0
+          trackedReads = details.unread_count !== undefined
+          waitingForApproval = details.can_send === false
+          if (details.unread_count === 0) readThrough = cursor
           ready = true
+          void markSeen(cursor)
           schedule()
         })
         .catch(failure => {
@@ -320,7 +374,7 @@ export function MessagesPage() {
 
   const send = async () => {
     const content = draft.trim()
-    if (!selectedId || !conversation || !content || content.length > 1000 || sendController.current) return
+    if (!selectedId || !conversation || conversation.can_send === false || !content || content.length > 1000 || sendController.current) return
     const id = selectedId
     const controller = new AbortController()
     sendController.current = controller
@@ -349,6 +403,8 @@ export function MessagesPage() {
   }
 
   const active = conversation?.id === selectedId ? conversation : null
+  const tradeRecord = active?.trade_record_id && active.trade_role
+    ? `/activity?tab=trades&role=${active.trade_role}&record=${active.trade_record_id}` : null
   const groups = messageGroups(messages)
   const pageCount = list ? Math.max(1, Math.ceil(list.total / list.page_size)) : 1
   const activeSummary = active ? [
@@ -440,6 +496,7 @@ export function MessagesPage() {
                             <ItemContent className="conversation-entry-content">
                               <div className="conversation-entry-top">
                                 <strong>{row.other_user.nickname}</strong>
+                                {!!row.unread_count && <span className="message-unread" aria-label={row.unread_count + ' 条未读消息'}>{row.unread_count > 99 ? '99+' : row.unread_count}</span>}
                                 <time dateTime={row.last_message_at ?? row.updated_at}>
                                   {formatTime(row.last_message_at ?? row.updated_at)}
                                 </time>
@@ -541,7 +598,7 @@ export function MessagesPage() {
                         </Item>
                         {active.related_record_exists && (
                           <Link
-                            to={`/activity?tab=${active.context_type === 'sale_item' ? 'trades' : active.context_type === 'gift_item' ? 'gifts' : 'borrows'}`}
+                            to={tradeRecord ?? `/activity?tab=${active.context_type === 'sale_item' ? 'trades' : active.context_type === 'gift_item' ? 'gifts' : 'borrows'}`}
                             className="chat-related-record"
                           >
                             查看流通记录<ChevronRight size={14} />
@@ -597,6 +654,7 @@ export function MessagesPage() {
                               <div className="message-stack">
                                 {group.messages.map(message => {
                                   const own = state.user?.id === message.sender_id
+                                  const business = businessMessageLink(message, active.item_id, own)
                                   return (
                                     <motion.article
                                       key={message.id}
@@ -608,10 +666,18 @@ export function MessagesPage() {
                                     >
                                       <header>
                                         <span>{own ? '我' : active.other_user.nickname}</span>
+                                        {business && <span>自动通知</span>}
                                         <time dateTime={message.created_at}>{formatTime(message.created_at)}</time>
                                         {!own && <ReportButton target="message" id={message.id} subject={message.content} menu />}
                                       </header>
                                       <p>{message.content}</p>
+                                      {business && <Link to={business.to} className="message-business-link">
+                                        {active.item.images[0]
+                                          ? <img src={imageUrl(active.item.images[0].url)} alt="" />
+                                          : <PackageOpen size={18} aria-hidden="true" />}
+                                        <span><strong>{active.item.title}</strong><small>{business.action}</small></span>
+                                        <ChevronRight size={16} aria-hidden="true" />
+                                      </Link>}
                                     </motion.article>
                                   )
                                 })}
@@ -621,7 +687,7 @@ export function MessagesPage() {
                         </div>
                       </ScrollArea>
 
-                      <form
+                      {active.can_send === false ? <p className="message-chat-locked">物主同意借用后即可聊天。</p> : <form
                         className="message-composer"
                         onSubmit={event => {
                           event.preventDefault()
@@ -656,7 +722,7 @@ export function MessagesPage() {
                             </Button>
                           </div>
                         </InputGroup>
-                      </form>
+                      </form>}
                     </>
                   )}
                 </>

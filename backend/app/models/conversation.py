@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, func, text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, false, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
@@ -22,6 +22,9 @@ class Conversation(Base):
     borrow_request_id: Mapped[int | None] = mapped_column(ForeignKey("borrow_requests.id", ondelete="RESTRICT"), nullable=True)
     participant_a_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     participant_b_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
+    participant_a_last_read_id: Mapped[int | None] = mapped_column(nullable=True)
+    participant_b_last_read_id: Mapped[int | None] = mapped_column(nullable=True)
+    borrow_chat_opened: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(server_default=func.current_timestamp())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.current_timestamp())
 
@@ -41,4 +44,6 @@ class Message(Base):
     conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id", ondelete="RESTRICT"))
     sender_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     content: Mapped[str] = mapped_column(Text())
+    event: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    record_id: Mapped[int | None] = mapped_column(nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.current_timestamp())

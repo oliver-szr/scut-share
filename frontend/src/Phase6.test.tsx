@@ -71,6 +71,7 @@ it('详情请求失败时保留举报列表，并可在原抽屉内重试', asyn
     const path = new URL(String(url)).pathname
     if (path.endsWith('/auth/me')) return json(user)
     if (path.endsWith('/mine')) return json(reports([row]))
+    if (path.endsWith('/unread-count')) return json({ count: 0 })
     attempts += 1
     return attempts === 1 ? json({ detail: '暂时无法加载详情。' }, 503) : json(row)
   })
